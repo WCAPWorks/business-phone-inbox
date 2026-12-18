@@ -6,9 +6,9 @@ import { eq } from "drizzle-orm";
 import { businesses, calls, voicemails } from "@/db/schema";
 import { DETAILING_BUSINESS_ID, DETAILING_PHONE_E164 } from "@/lib/business/ids";
 import { getDb } from "@/lib/db";
-import { resetEnvCache } from "@/lib/env";
+import { getEnv, resetEnvCache } from "@/lib/env";
 import { inboundFallback, buildInboundTwiml, isWithinBusinessHours } from "@/lib/voice/inbound";
-import { buildInboundAccessToken, mintInboundVoiceToken } from "@/lib/voice/inbound-token";
+import { buildInboundAccessToken, canMintInboundVoiceToken, mintInboundVoiceToken } from "@/lib/voice/inbound-token";
 import { listVoicemails, saveVoicemailFromCallback } from "@/lib/voice/voicemail";
 import { EMPTY_TWIML } from "@/lib/constants";
 
@@ -163,5 +163,25 @@ describe("voicemail callbacks", () => {
     const listed = await listVoicemails(DETAILING_BUSINESS_ID);
     expect(listed.unheardCount).toBeGreaterThanOrEqual(1);
     expect(listed.items.some((i) => i.id === rows[0].id)).toBe(true);
+  });
+});
+
+describe("canMintInboundVoiceToken", () => {
+  it("returns false unless voiceMode is in_app, voice is enabled, and Twilio voice credentials exist", () => {
+    const baseEnv = getEnv();
+    const configured = {
+      ...baseEnv,
+      TWILIO_VOICE_ENABLED: true,
+      TWILIO_ACCOUNT_SID: "ACaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      TWILIO_VOICE_API_KEY_SID: "SKaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      TWILIO_VOICE_API_KEY_SECRET: "secret",
+    };
+    expect(canMintInboundVoiceToken("in_app", configured)).toBe(true);
+    expect(canMintInboundVoiceToken("disabled", configured)).toBe(false);
+    expect(canMintInboundVoiceToken("external_receptionist", configured)).toBe(false);
+    expect(canMintInboundVoiceToken("in_app", { ...configured, TWILIO_VOICE_ENABLED: false })).toBe(false);
+    expect(canMintInboundVoiceToken("in_app", { ...configured, TWILIO_ACCOUNT_SID: "" })).toBe(false);
+    expect(canMintInboundVoiceToken("in_app", { ...configured, TWILIO_VOICE_API_KEY_SID: "" })).toBe(false);
+    expect(canMintInboundVoiceToken("in_app", { ...configured, TWILIO_VOICE_API_KEY_SECRET: "" })).toBe(false);
   });
 });

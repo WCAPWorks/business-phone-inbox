@@ -26,6 +26,17 @@ export function buildInboundAccessToken(input: {
   return token.toJwt();
 }
 
+export function canMintInboundVoiceToken(
+  voiceMode: string | null | undefined,
+  env: ReturnType<typeof getEnv>,
+): boolean {
+  return (
+    voiceMode === "in_app" &&
+    isVoiceEnabled(env) &&
+    Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_VOICE_API_KEY_SID && env.TWILIO_VOICE_API_KEY_SECRET)
+  );
+}
+
 export async function mintInboundVoiceToken(input: {
   user: { id: string; email: string };
   businessId: string;
