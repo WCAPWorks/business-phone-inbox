@@ -75,7 +75,7 @@ def page(key,local=False):
                 content+=f'<section id="{slug}"><h2>{title}</h2>{body}<a href="#top">Back to contents</a></section>'
     target=root/'public' if local else site
     (target/filename).write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex, nofollow">{canonical}<title>{name} | Business Phone Inbox</title><style>{style}</style>
+<meta name="robots" content="noindex, nofollow">{canonical}<link rel="icon" href="{icon}"><title>{name} | Business Phone Inbox</title><style>{style}</style>
 <body id="top"><header><a href="{home}"><img width="30" height="30" alt="" src="{icon}">Business Phone Inbox</a><a href="{centre}">Legal &amp; About</a></header>
 <main><small>v1.1.1 · Effective 18 December 2026</small><h1>{name}</h1>{content}</main>
 <footer>WCAP Works Inc.<a href="{centre}">All policies</a><a href="{home}">Home</a></footer></body></html>""")
