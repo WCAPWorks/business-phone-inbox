@@ -4,7 +4,7 @@ export const APP_TAGLINE = "Your business calls and texts. All in one place.";
 export const APP_DESCRIPTION =
   "Free, open-source business phone software for calls, texts, voicemail and team collaboration.";
 export const APP_ID = "app.openbusinessphone";
-export const APP_VERSION = "1.1.1";
+export const APP_VERSION = "1.1.2";
 export const ATTRIBUTION = "Originally built by WCAP Works.";
 /** Fictional demo number used only by dev/test seeds. Never a runtime default. */
 export const BUSINESS_PHONE_E164 = "+19025550101";

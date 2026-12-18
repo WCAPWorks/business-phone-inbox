@@ -8,6 +8,11 @@ back up your data before upgrading. See
 [docs/RELEASING.md](docs/RELEASING.md) for how releases are made and how
 installations update.
 
+## [1.1.2] — 2026-12-18
+
+- Gate inbound browser-voice token polling so `/api/voice/inbound-token` is only requested when Twilio Voice credentials (`TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID`) are configured, eliminating console 403 noise on unconfigured workspaces.
+- Publish and verify the one-click Railway deployment template (`https://railway.com/deploy/business-phone-inbox`), update `Deploy on Railway` links and installation documentation, and add favicons to static legal pages.
+
 ## [1.1.1] — 2026-12-18
 
 - Refresh the responsive website, setup and sign-in captures, provider cost warnings and backup instructions. Keep the worker aligned with the application origin.
