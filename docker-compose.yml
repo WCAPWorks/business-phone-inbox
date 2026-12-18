@@ -1,0 +1,93 @@
+# Portable self-hosting: app + Postgres + scheduled-message worker.
+# Copy .env.example to .env and fill in your own values first.
+#   docker compose up -d --build
+#   docker compose exec app npm run db:migrate
+# Then open http://localhost:3000/setup and claim the installation.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      OBP_ENVIRONMENT: production
+      DATABASE_URL: postgres://obp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (openssl rand -hex 24)}@db:5432/obp
+      OBP_DB_DRIVER: pg
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      TWILIO_WEBHOOK_BASE_URL: ${TWILIO_WEBHOOK_BASE_URL:-http://localhost:3000}
+      OBP_INSTALL_TOKEN: ${OBP_INSTALL_TOKEN:?set OBP_INSTALL_TOKEN in .env}
+      OBP_CRON_SECRET: ${OBP_CRON_SECRET:?set OBP_CRON_SECRET in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-${APP_ORIGIN:-http://localhost:3000}}
+      NEXT_PUBLIC_AUTH_PROVIDER: ${NEXT_PUBLIC_AUTH_PROVIDER:-better-auth}
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:you@example.com}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_API_KEY_SID: ${TWILIO_API_KEY_SID:-}
+      TWILIO_API_KEY_SECRET: ${TWILIO_API_KEY_SECRET:-}
+      TWILIO_LIVE_SEND_ENABLED: ${TWILIO_LIVE_SEND_ENABLED:-false}
+      TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      OBP_ALLOWED_DESTINATION_COUNTRIES: ${OBP_ALLOWED_DESTINATION_COUNTRIES:-CA,US}
+      MAX_SMS_SEGMENTS_PER_MESSAGE: ${MAX_SMS_SEGMENTS_PER_MESSAGE:-4}
+      SMS_RATE_LIMIT_GLOBAL_PER_DAY: ${SMS_RATE_LIMIT_GLOBAL_PER_DAY:-250}
+      TWILIO_VOICE_ENABLED: ${TWILIO_VOICE_ENABLED:-false}
+      TWILIO_VOICE_API_KEY_SID: ${TWILIO_VOICE_API_KEY_SID:-}
+      TWILIO_VOICE_API_KEY_SECRET: ${TWILIO_VOICE_API_KEY_SECRET:-}
+      TWILIO_VOICE_TWIML_APP_SID: ${TWILIO_VOICE_TWIML_APP_SID:-}
+      VOICE_OPERATOR_CALLBACKS: ${VOICE_OPERATOR_CALLBACKS:-}
+      VOICE_MAX_DURATION_SECONDS: ${VOICE_MAX_DURATION_SECONDS:-3600}
+      ALLOW_LIVE_SMS_CAMPAIGNS: ${ALLOW_LIVE_SMS_CAMPAIGNS:-false}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/install/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      OBP_ENVIRONMENT: production
+      DATABASE_URL: postgres://obp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (openssl rand -hex 24)}@db:5432/obp
+      OBP_DB_DRIVER: pg
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      TWILIO_WEBHOOK_BASE_URL: ${TWILIO_WEBHOOK_BASE_URL:-http://localhost:3000}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_API_KEY_SID: ${TWILIO_API_KEY_SID:-}
+      TWILIO_API_KEY_SECRET: ${TWILIO_API_KEY_SECRET:-}
+      TWILIO_LIVE_SEND_ENABLED: ${TWILIO_LIVE_SEND_ENABLED:-false}
+      TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      OBP_ALLOWED_DESTINATION_COUNTRIES: ${OBP_ALLOWED_DESTINATION_COUNTRIES:-CA,US}
+      MAX_SMS_SEGMENTS_PER_MESSAGE: ${MAX_SMS_SEGMENTS_PER_MESSAGE:-4}
+      SMS_RATE_LIMIT_GLOBAL_PER_DAY: ${SMS_RATE_LIMIT_GLOBAL_PER_DAY:-250}
+    command: ["npm", "run", "worker"]
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: obp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (openssl rand -hex 24)}
+      POSTGRES_DB: obp
+    volumes:
+      - obp-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U obp -d obp"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  obp-db:

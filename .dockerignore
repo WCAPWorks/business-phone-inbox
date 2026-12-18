@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.env
+.env.local
+.pglite-e2e
+test-results
+playwright-report
+coverage
+*.tsbuildinfo
+.DS_Store
+website
+docs/screenshots
+
+.env.*

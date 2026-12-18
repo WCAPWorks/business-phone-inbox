@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Maskable variant: full-bleed background, original mark inside the 80% safe circle. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.28" y2="1">
+      <stop offset="0" stop-color="#118E68"/>
+      <stop offset="1" stop-color="#084E39"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="translate(106.5 109) scale(4.65)">
+    <path fill="#FFFFFF" d="M 13 8 L 18.4 8 C 20.83 8 22.8 9.97 22.8 12.4 L 22.8 17.4 C 22.8 20.34 21.78 21.5 21.2 23.8 C 20.41 26.98 20.7 35.43 24.76 39.62 C 28.8 43.8 37.12 44.27 40.4 43.65 C 42.78 43.2 43.96 42.4 47 42.4 L 51.7 42.4 C 54.07 42.4 56 44.33 56 46.7 L 56 51 C 56 53.76 53.76 56 51 56 L 36.5 56 C 20.76 56 8 43.24 8 27.5 L 8 13 C 8 10.24 10.24 8 13 8 Z"/>
+    <path fill="#FFFFFF" fill-opacity="0.82" d="M 39.4 8 L 44.6 8 C 50.9 8 56 13.1 56 19.4 L 56 21.2 C 56 27.5 50.9 32.6 44.6 32.6 L 37.2 32.6 C 34.1 32.6 32.2 33.6 30.35 35.12 C 29.35 35.94 28 35.24 28 33.95 L 28 19.4 C 28 13.1 33.1 8 39.4 8 Z"/>
+  </g>
+</svg>

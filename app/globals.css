@@ -1,0 +1,627 @@
+@import "tailwindcss";
+
+/*
+ * Business Phone Inbox design tokens.
+ * Semantic variables switch with the system appearance; components consume
+ * them through utilities (bg-app, text-ink, bg-brand, ...) defined below.
+ */
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-pressed: var(--brand-pressed);
+  --color-brand-soft: var(--brand-soft);
+  --color-app: var(--background);
+  --color-surface: var(--surface-solid);
+  --color-surface2: var(--surface-secondary);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-faint: var(--text-tertiary);
+  --color-hairline: var(--separator);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-inbound: var(--incoming-bubble);
+  --color-brand-alias: var(--brand);
+}
+
+:root {
+  color-scheme: light dark;
+  --keyboard-offset: 0px;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+
+  /* Brand: pine/signal green on warm neutrals */
+  --brand: var(--brand-accent, #0e7c5b);
+  --brand-pressed: color-mix(in srgb, var(--brand-accent, #0e7c5b) 80%, black);
+  --brand-soft: color-mix(in srgb, var(--brand-accent, #0e7c5b) 10%, transparent);
+  --on-brand: #ffffff;
+
+  /* Surfaces */
+  --background: #f5f5f7;
+  --surface: rgb(255 255 255 / 0.78);
+  --surface-solid: #ffffff;
+  --surface-secondary: #ececee;
+
+  /* Text */
+  --text-primary: #111113;
+  --text-secondary: #68686d;
+  --text-tertiary: #99999f;
+
+  --separator: rgb(60 60 67 / 0.12);
+
+  /* Bubbles */
+  --incoming-bubble: #e9e9ec;
+  --outgoing-bubble: #0e7c5b;
+  --outgoing-ink: #ffffff;
+
+  --danger: #d70015;
+  --success: #1f9d55;
+
+  /* Layered translucency for nav / floating controls only */
+  --nav-bg: color-mix(in srgb, var(--background) 80%, transparent);
+  --float-bg: color-mix(in srgb, var(--surface-solid) 82%, transparent);
+  --float-shadow: 0 8px 28px rgb(17 17 19 / 0.14), 0 1px 3px rgb(17 17 19 / 0.08);
+  --pill-shadow: 0 4px 16px rgb(17 17 19 / 0.16);
+  --row-pressed: rgb(17 17 19 / 0.05);
+  --chrome-pressed: rgb(17 17 19 / 0.08);
+
+  /* Motion */
+  --motion-fast: 100ms;
+  --motion-standard: 180ms;
+  --motion-sheet: 300ms;
+  --ease-ios: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --desktop-bg: #e4e4e9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand: color-mix(in srgb, var(--brand-accent, #35c48d) 74%, white);
+    --brand-pressed: color-mix(in srgb, var(--brand-accent, #35c48d) 64%, white);
+    --brand-soft: color-mix(in srgb, var(--brand-accent, #35c48d) 16%, transparent);
+    --on-brand: #ffffff;
+
+    --background: #000000;
+    --surface: rgb(28 28 30 / 0.78);
+    --surface-solid: #1c1c1e;
+    --surface-secondary: #2c2c2e;
+
+    --text-primary: #f5f5f7;
+    --text-secondary: #a1a1a6;
+    --text-tertiary: #727277;
+
+    --separator: rgb(84 84 88 / 0.45);
+
+    --incoming-bubble: #2c2c2e;
+    --outgoing-bubble: #2ba87a;
+    --outgoing-ink: #ffffff;
+
+    --danger: #ff6961;
+    --success: #30d158;
+
+    --nav-bg: color-mix(in srgb, #000000 74%, transparent);
+    --float-bg: color-mix(in srgb, #1c1c1e 84%, transparent);
+    --float-shadow: 0 12px 32px rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.06);
+    --pill-shadow: 0 4px 18px rgb(0 0 0 / 0.6);
+    --row-pressed: rgb(255 255 255 / 0.07);
+    --chrome-pressed: rgb(255 255 255 / 0.1);
+
+    --desktop-bg: #000000;
+  }
+}
+
+
+/* Explicit appearance choice (data-theme) overrides the system preference. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --brand: var(--brand-accent, #0e7c5b);
+  --brand-pressed: color-mix(in srgb, var(--brand-accent, #0e7c5b) 80%, black);
+  --brand-soft: color-mix(in srgb, var(--brand-accent, #0e7c5b) 10%, transparent);
+  --background: #f5f5f7;
+  --surface: rgb(255 255 255 / 0.78);
+  --surface-solid: #ffffff;
+  --surface-secondary: #ececee;
+  --text-primary: #111113;
+  --text-secondary: #68686d;
+  --text-tertiary: #99999f;
+  --separator: rgb(60 60 67 / 0.12);
+  --incoming-bubble: #e9e9ec;
+  --outgoing-bubble: #0e7c5b;
+  --danger: #d70015;
+  --success: #1f9d55;
+  --nav-bg: color-mix(in srgb, #f5f5f7 80%, transparent);
+  --float-bg: color-mix(in srgb, #ffffff 82%, transparent);
+  --desktop-bg: #e4e4e9;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: color-mix(in srgb, var(--brand-accent, #35c48d) 74%, white);
+  --brand-pressed: color-mix(in srgb, var(--brand-accent, #35c48d) 64%, white);
+  --brand-soft: color-mix(in srgb, var(--brand-accent, #35c48d) 16%, transparent);
+  --background: #000000;
+  --surface: rgb(28 28 30 / 0.78);
+  --surface-solid: #1c1c1e;
+  --surface-secondary: #2c2c2e;
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --text-tertiary: #727277;
+  --separator: rgb(84 84 88 / 0.45);
+  --incoming-bubble: #2c2c2e;
+  --outgoing-bubble: #2ba87a;
+  --danger: #ff6961;
+  --success: #30d158;
+  --nav-bg: color-mix(in srgb, #000000 74%, transparent);
+  --float-bg: color-mix(in srgb, #1c1c1e 84%, transparent);
+  --desktop-bg: #000000;
+}
+
+
+/* Workspace frame: mobile tab bar clearance + view transitions + auth glow */
+.workspace-main { --tabbar-h: 57px; }
+@media (max-width: 1023.5px) {
+  .workspace-main .screen-narrow,
+  .workspace-main .screen-wide {
+    height: calc(100dvh - var(--tabbar-h) - var(--sab));
+  }
+}
+@keyframes view-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.view-enter { animation: view-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .view-enter { animation: none; }
+}
+.auth-glow { position: relative; isolation: isolate; }
+.auth-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(560px 360px at 15% -5%, var(--brand-soft), transparent 65%),
+    radial-gradient(640px 420px at 95% 110%, var(--brand-soft), transparent 65%);
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+
+html,
+body {
+  height: 100dvh;
+  background: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+  touch-action: manipulation;
+}
+
+button {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+textarea,
+input {
+  font-size: 16px;
+}
+
+textarea {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 28%, transparent);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-solid) inset;
+  transition: background-color 9999s ease 0s;
+}
+
+:focus {
+  outline: none;
+}
+
+/* Text fields carry their own shadow ring so the outline never collides
+   with adjacent surfaces; everything else uses this. */
+:focus-visible:not(input, textarea) {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+
+.composer-shell:focus-within {
+  box-shadow: 0 0 0 2px var(--brand), var(--float-shadow);
+}
+
+/* ------------------------------------------------------------------ */
+/* App shell                                                           */
+/* ------------------------------------------------------------------ */
+
+.app-shell {
+  min-height: 100dvh;
+  background: var(--background);
+  position: relative;
+}
+
+/* Narrow single-column screens: inbox, settings, login, new, denied. */
+.screen-narrow {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  background: var(--background);
+}
+
+@media (min-width: 1024px) {
+  .screen-narrow {
+    max-width: 680px;
+  }
+}
+
+/* Settings uses the desktop canvas more expansively than a phone column. */
+@media (min-width: 1024px) {
+  .screen-narrow.settings-screen {
+    max-width: 720px;
+  }
+}
+
+/* Thread screen: wider canvas with a constrained reading column. */
+.screen-wide {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  background: var(--background);
+}
+
+.thread-column {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+@media (min-width: 768px) {
+  body {
+    background: var(--desktop-bg);
+  }
+
+  .screen-narrow,
+  .screen-wide {
+    border-inline: 1px solid var(--separator);
+  }
+
+  /* On desktop the centered column needs no edge hairlines; they read as
+     collisions against nearby cards. */
+  @media (min-width: 1024px) {
+    .screen-narrow,
+    .screen-wide {
+      border-inline: 0;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Materials: translucency is reserved for nav + floating controls.    */
+/* ------------------------------------------------------------------ */
+
+.glass-nav {
+  background: var(--nav-bg);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.glass-float {
+  background: var(--float-bg);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  border: 1px solid var(--separator);
+  box-shadow: var(--float-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-nav {
+    background: var(--background);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .glass-float {
+    background: var(--surface-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Message bubbles                                                     */
+/* ------------------------------------------------------------------ */
+
+.bubble-out {
+  background: var(--outgoing-bubble);
+  color: var(--outgoing-ink);
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  border-bottom-left-radius: 22px;
+  border-bottom-right-radius: 6px;
+}
+
+.bubble-out-grouped {
+  border-top-right-radius: 6px;
+}
+
+.bubble-in {
+  background: var(--incoming-bubble);
+  color: var(--text-primary);
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 22px;
+}
+
+.bubble-in-grouped {
+  border-top-left-radius: 6px;
+}
+
+.msg-body {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.msg-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.bubble-out .msg-link {
+  color: var(--outgoing-ink);
+}
+
+.bubble-in .msg-link {
+  color: var(--brand);
+}
+
+@media (prefers-color-scheme: dark) {
+  .bubble-in .msg-link {
+    color: #7db9f2;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Interaction                                                         */
+/* ------------------------------------------------------------------ */
+
+.ios-press {
+  transition:
+    transform var(--motion-fast) var(--ease-spring),
+    opacity var(--motion-fast) ease,
+    background-color var(--motion-fast) ease;
+}
+
+.ios-press:active {
+  transform: scale(0.96);
+  opacity: 0.88;
+}
+
+.row-press {
+  transition: background-color var(--motion-fast) ease;
+}
+
+.row-press:active {
+  background-color: var(--row-pressed);
+}
+
+.chrome-press:active {
+  background-color: var(--chrome-pressed);
+}
+
+.smooth-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--separator) transparent;
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
+
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.msg-enter {
+  animation: msg-in var(--motion-standard) var(--ease-ios);
+  transform-origin: bottom;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.row-enter {
+  animation: row-in var(--motion-standard) var(--ease-ios);
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0.4;
+    transform: translateY(48px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sheet-enter {
+  animation: sheet-up var(--motion-sheet) var(--ease-ios);
+}
+
+@keyframes sheet-down {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(64px);
+  }
+}
+
+.sheet-exit {
+  animation: sheet-down 200ms var(--ease-ios) forwards;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-enter {
+  animation: fade-in var(--motion-standard) ease;
+}
+
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+.fade-exit {
+  animation: fade-out 200ms ease forwards;
+}
+
+@keyframes pill-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.pill-pop {
+  animation: pill-pop var(--motion-standard) var(--ease-spring);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.toast-enter {
+  animation: toast-in var(--motion-standard) var(--ease-spring);
+}
+
+@keyframes shimmer {
+  0% {
+    opacity: 0.5;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0.5;
+  }
+}
+
+.skeleton {
+  animation: shimmer 1400ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Native selects: keep the dropdown arrow inside the field with room
+   to breathe, never flush against the rounded edge. */
+.obp-select {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+  background-size: 1rem;
+}
