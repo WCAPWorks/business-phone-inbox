@@ -1,2 +1,3 @@
 User-agent: *
-Disallow: /
+Allow: /
+Sitemap: https://wcapworks.github.io/business-phone-inbox/sitemap.xml
