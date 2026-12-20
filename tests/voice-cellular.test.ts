@@ -50,7 +50,9 @@ function authedPost(path: string, body: unknown) {
   });
 }
 
-async function seedConversation(phone = `+1902555${String(Math.floor(Math.random() * 9000) + 1000)}`) {
+let nextFixturePhoneSuffix = 7100;
+
+async function seedConversation(phone = `+1902555${nextFixturePhoneSuffix++}`) {
   const db = await getDb();
   const id = newId();
   const now = new Date();
