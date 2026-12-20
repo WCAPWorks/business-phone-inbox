@@ -45,9 +45,21 @@ export function SelectField({
   );
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
 
   const selected = options.find((o) => o.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const list = listRef.current;
+    const option = document.getElementById(`${listId}-opt-${activeIndex}`);
+    if (!option) return;
+    const listRect = list.getBoundingClientRect();
+    const optionRect = option.getBoundingClientRect();
+    if (optionRect.top < listRect.top) list.scrollTop -= listRect.top - optionRect.top;
+    else if (optionRect.bottom > listRect.bottom) list.scrollTop += optionRect.bottom - listRect.bottom;
+  }, [open, activeIndex, listId]);
 
   function toggleOpen() {
     if (disabled) return;
@@ -149,6 +161,7 @@ export function SelectField({
 
       {open ? (
         <ul
+          ref={listRef}
           id={listId}
           role="listbox"
           aria-label={ariaLabel}

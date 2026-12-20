@@ -52,7 +52,7 @@ The app automatically opens the guided **Setup Wizard**.
 ## Step 7: Complete any provider requirements & verify
 
 1. Some countries require business registration before carriers deliver texts reliably (for example, **A2P 10DLC** or **toll-free verification** in the United States). Complete those steps directly inside Twilio Console.
-2. Step 5 opens **Connection diagnostics**: click **Run live check** to confirm Twilio authentication and webhook routing, run the **$0 webhook security check**, and optionally send one approved test text to your own phone (standard Twilio charges apply).
+2. Step 5 opens **Connection diagnostics**: click **Run live check** to check Twilio authentication and configuration, run **Check webhook security ($0)**, and optionally send one approved test text to your own phone (standard Twilio charges apply). A configuration check does not confirm carrier delivery.
 
 ## Step 8: Enter your inbox & invite your team
 

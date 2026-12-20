@@ -43,7 +43,7 @@ Business Phone Inbox v1.2.0 supports two clean configuration modes:
 
 ## App & worker consistency
 
-Both the web app and background worker MUST receive the exact same `DATABASE_URL`, `BETTER_AUTH_SECRET`, `OBP_CREDENTIALS_KEY`, `APP_ORIGIN`, and `TWILIO_WEBHOOK_BASE_URL`. The Railway template wires these via cross-service references automatically.
+The web app and background worker need the same `DATABASE_URL`, `OBP_CREDENTIALS_KEY`, `APP_ORIGIN`, and `TWILIO_WEBHOOK_BASE_URL`. The Railway template shares these values through service references. It generates separate `BETTER_AUTH_SECRET` values for the app and worker.
 
 ## Backups & recovery
 

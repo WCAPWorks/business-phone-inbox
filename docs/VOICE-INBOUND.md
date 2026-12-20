@@ -8,7 +8,7 @@
 | `external_receptionist` | An external system (for example an answering service or AI receptionist configured in Twilio Console) keeps answering. This app's inbound webhook, even if called, returns empty TwiML and dials nothing, records no call row, and plays no greeting. |
 | `in_app` | The first ten active members by membership creation time are targeted simultaneously (first answer wins, Twilio `<Dial>` semantics), then the optional operator-configured forwarding number, then voicemail. After-hours behavior is configurable (voicemail / forwarding / external). |
 
-**Hard boundary:** the app can list incoming numbers but never sets any number's Voice URL/method (enforced by `tests/voice-guard.test.ts`). Enabling `in_app` in Settings only unlocks minted browser tokens and this app's TwiML; pointing a number's Voice webhook at `https://YOUR-DOMAIN/api/twilio/voice-inbound` remains a deliberate manual step in Twilio Console by the operator.
+**Provider configuration:** Enabling `in_app` in Settings enables browser tokens and this app's TwiML; it does not by itself change the number's Voice webhook. The guided setup can propose and apply that change only after administrator review and confirmation, subject to conflict checks. Alternatively, the operator can configure `https://YOUR-DOMAIN/api/twilio/voice-inbound` manually in Twilio Console. Existing external routing must be reviewed before any change.
 
 ## Outbound (preserved from the original app)
 

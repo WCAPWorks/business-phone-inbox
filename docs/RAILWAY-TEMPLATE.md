@@ -2,15 +2,15 @@
 
 The published Railway template ([Deploy on Railway](https://railway.com/deploy/business-phone-inbox)) uses one Railway
 account to provision the app, its Postgres database, and the background worker,
-and generate the secrets the app needs. Connect your own Twilio account using the app and service variables. Source deployment and updates may require GitHub.
+and generate the secrets the app needs. Connect your own Twilio account in the guided setup; environment-managed credentials remain available for existing installations. Source deployment and updates may require GitHub.
 
-> **Status: published and template-verified.** The live Railway template
+> **Previous template verification.** The live Railway template
 > (`https://railway.com/deploy/business-phone-inbox`) has been validated with a
-> fresh template deployment on Railway (provisioning, generated secrets, private
+> fresh template deployment on Railway for an earlier release (provisioning, generated secrets, private
 > networking, database migrations, app/worker startup, auth, and desktop/mobile
 > browser checks). Fresh third-party Railway account onboarding/billing and live
 > carrier-level Twilio calls or SMS remain unverified until exercised by the
-> operator; the [manual install instructions](INSTALLATION.md) remain available
+> operator. The updated v1.2.0 template configuration requires verification after publication; the [manual install instructions](INSTALLATION.md) remain available
 > as an alternative.
 
 ## What the template provisions
@@ -35,7 +35,7 @@ unchanged on Railway.
 
 ## Setup
 
-Deploy via [Deploy on Railway](https://railway.com/deploy/business-phone-inbox) and inspect services and costs before provisioning. Once online, open the generated `https://` address at `/setup`, create your administrator account, and claim the installation with `OBP_INSTALL_TOKEN` from the `app` service variables. Restrict access to project administrators who can read those variables. Follow **Settings → Phone connection** and configure Twilio keys in service variables. Manual setup remains documented in [docs/INSTALLATION.md](INSTALLATION.md).
+Deploy via [Deploy on Railway](https://railway.com/deploy/business-phone-inbox) and inspect services and costs before provisioning. Once online, open the generated `https://` address at `/setup`, create your administrator account, and claim the installation with `OBP_INSTALL_TOKEN` from the `app` service variables. Restrict access to project administrators who can read those variables. Follow the guided setup to connect Twilio, choose a number and capabilities, review and approve configuration, and run diagnostics. Complete any provider registration separately. Existing environment-managed installations can continue using service variables. Manual setup remains documented in [docs/INSTALLATION.md](INSTALLATION.md).
 
 ## Updates
 
