@@ -19,6 +19,7 @@ export type BusinessRecord = {
   slug: string;
   accentColor?: string;
   voiceMode?: string;
+  updatedAt?: Date | string;
 };
 
 export type MembershipRecord = {
@@ -72,6 +73,7 @@ export async function listMemberships(userId: string): Promise<MembershipRecord[
       businessSlug: businesses.slug,
       businessAccentColor: businesses.accentColor,
       businessVoiceMode: businesses.voiceMode,
+      businessUpdatedAt: businesses.updatedAt,
     })
     .from(businessMemberships)
     .innerJoin(businesses, eq(businesses.id, businessMemberships.businessId))
@@ -83,7 +85,14 @@ export async function listMemberships(userId: string): Promise<MembershipRecord[
       userId: row.userId,
       role: row.role,
       status: row.status,
-      business: { id: row.businessId, name: row.businessName, slug: row.businessSlug, accentColor: row.businessAccentColor, voiceMode: row.businessVoiceMode },
+      business: {
+        id: row.businessId,
+        name: row.businessName,
+        slug: row.businessSlug,
+        accentColor: row.businessAccentColor,
+        voiceMode: row.businessVoiceMode,
+        updatedAt: row.businessUpdatedAt,
+      },
     }))
     .sort((a, b) => a.business.name.localeCompare(b.business.name));
 }
@@ -96,7 +105,14 @@ export async function requireBusinessMembership(input: { userId: string; slug?: 
   }
   const filters = slug ? eq(businesses.slug, slug) : eq(businesses.id, input.businessId!);
   const [row] = await db.select({
-    business: { id: businesses.id, name: businesses.name, slug: businesses.slug, accentColor: businesses.accentColor, voiceMode: businesses.voiceMode },
+    business: {
+      id: businesses.id,
+      name: businesses.name,
+      slug: businesses.slug,
+      accentColor: businesses.accentColor,
+      voiceMode: businesses.voiceMode,
+      updatedAt: businesses.updatedAt,
+    },
     membership: { id: businessMemberships.id, role: businessMemberships.role, status: businessMemberships.status },
   }).from(businesses).leftJoin(businessMemberships, and(
     eq(businessMemberships.businessId, businesses.id), eq(businessMemberships.userId, input.userId),

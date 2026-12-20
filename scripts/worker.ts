@@ -8,7 +8,7 @@
  * cron schedules, e.g. Railway cron jobs every minute). Exit code is
  * non-zero when the tick itself fails, so schedulers surface failures.
  */
-import { processDueScheduledMessages } from "../lib/jobs/scheduled";
+import { processDueScheduledMessages, recordWorkerHeartbeat } from "../lib/jobs/scheduled";
 import {
   assertEnvironmentAllowsDatabase,
   declaredEnvironment,
@@ -23,11 +23,14 @@ async function tick() {
   if (stopping) return;
   try {
     const result = await processDueScheduledMessages(25);
+    await recordWorkerHeartbeat({ workerName: "scheduled-worker", processed: result.processed });
     if (result.processed > 0) {
       console.log(`[worker] processed=${result.processed} sent=${result.sent} failed=${result.failed}`);
     }
   } catch (error) {
-    console.error("[worker] tick failed:", error instanceof Error ? error.message : error);
+    const msg = error instanceof Error ? error.message : String(error);
+    await recordWorkerHeartbeat({ workerName: "scheduled-worker", processed: 0, error: msg });
+    console.error("[worker] tick failed:", msg);
   }
 }
 
@@ -41,6 +44,7 @@ async function main() {
   console.log(`[worker] ${environmentBanner(declared, process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL)}`);
   if (process.argv.includes("--once")) {
     const result = await processDueScheduledMessages(25);
+    await recordWorkerHeartbeat({ workerName: "scheduled-worker", processed: result.processed });
     console.log(`[worker] once processed=${result.processed} sent=${result.sent} failed=${result.failed}`);
     return;
   }

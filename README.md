@@ -14,10 +14,11 @@
 
 <p align="center">
   <a href="LICENSE">License: Apache-2.0</a> ·
-  <a href="https://github.com/WCAPWorks/business-phone-inbox/releases/tag/v1.1.2">Release: v1.1.2</a> ·
+  <a href="https://github.com/WCAPWorks/business-phone-inbox/releases/tag/v1.2.0">Release: v1.2.0</a> ·
   <a href="https://railway.com/deploy/business-phone-inbox">Deploy on Railway</a> ·
-  <a href="docs/INSTALLATION.md">Installation</a> ·
-  <a href="docs/TWILIO.md">Twilio checklist</a> ·
+  <a href="docs/BEGINNER-GUIDE.md">Beginner guide</a> ·
+  <a href="docs/INSTALLATION.md">Advanced install</a> ·
+  <a href="docs/CONFIGURATION.md">Configuration</a> ·
   <a href="docs/BRAND.md">Brand &amp; trademarks</a>
 </p>
 
@@ -41,13 +42,14 @@ Originally built by WCAP Works. Independent installations need no account with W
 
 ## Deployment configurations
 
-Use the one-click [Deploy on Railway](https://railway.com/deploy/business-phone-inbox) template or the included manifests for Node.js + PostgreSQL hosting and Docker Compose (operators verify custom environments, TLS, backups, and live Twilio webhooks on their own infrastructure; see [docs/INSTALLATION.md](docs/INSTALLATION.md)):
+Use the one-click [Deploy on Railway](https://railway.com/deploy/business-phone-inbox) template — then follow the guided in-app Setup Wizard to connect Twilio, pick an existing phone number, review changes before applying, and run diagnostics without editing Twilio environment variables. See the [Beginner guide](docs/BEGINNER-GUIDE.md) or [Advanced installation](docs/INSTALLATION.md) for Docker Compose and plain Node.js:
 
 ```bash
-cp .env.example .env   # set OBP_INSTALL_TOKEN, OBP_CRON_SECRET, APP_ORIGIN
+npm run env:generate   # creates .env.generated.local (never overwrites existing secrets)
+cp .env.example .env   # copy generated values and set your https:// APP_ORIGIN
 docker compose up -d --build
 docker compose exec app npm run db:migrate
-# Open https://YOUR-DOMAIN/setup, sign in, and claim your installation once.
+# Open https://YOUR-DOMAIN/setup, create your admin account, and follow the Setup Wizard.
 ```
 
 Hosting and plain-Node paths: [docs/INSTALLATION.md](docs/INSTALLATION.md). Twilio connection checklist: [docs/TWILIO.md](docs/TWILIO.md). Inbound calling explained: [docs/VOICE-INBOUND.md](docs/VOICE-INBOUND.md).
@@ -83,7 +85,7 @@ Tests use fictional numbers and mock providers. Never commit secrets or real cus
 
 ## Status
 
-WCAP Works Inc. publishes Business Phone Inbox v1.1.2 under the Apache License, Version 2.0. Incoming calls in a browser require an open tab. Set up and test forwarding or voicemail for times when nobody can answer. Check calls and texts on your own devices before relying on the service.
+WCAP Works Inc. publishes Business Phone Inbox v1.2.0 under the Apache License, Version 2.0. Incoming calls in a browser require an open tab. Set up and test forwarding or voicemail for times when nobody can answer. Check calls and texts on your own devices before relying on the service.
 
 ## Before connecting a number
 

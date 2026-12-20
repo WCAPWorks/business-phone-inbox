@@ -1,4 +1,5 @@
-import { getEnv, isVoiceConfigured, isVoiceEnabled } from "@/lib/env";
+import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig, isRuntimeVoiceConfigured } from "@/lib/twilio/runtime-config";
 import { buildVoiceAccessToken, voiceIdentityForUser } from "@/lib/voice/token";
 
 export type MintPreflightTokenResult =
@@ -20,13 +21,14 @@ export type MintPreflightTokenResult =
  */
 export async function mintPreflightToken(user: { id: string; email: string }): Promise<MintPreflightTokenResult> {
   const env = getEnv();
-  if (!isVoiceEnabled(env)) {
-    return { ok: false, error: "Voice calling is disabled.", code: "VOICE_DISABLED", status: 403 };
+  const config = await getRuntimeTelecomConfig();
+  if (!config.voiceEnabled) {
+    return { ok: false, error: "Phone calling is turned off.", code: "VOICE_DISABLED", status: 403 };
   }
-  if (!isVoiceConfigured(env) || !env.TWILIO_ACCOUNT_SID) {
-    return { ok: false, error: "Voice calling is not configured.", code: "VOICE_NOT_CONFIGURED", status: 503 };
+  if (!isRuntimeVoiceConfigured(config) || !config.accountSid) {
+    return { ok: false, error: "Phone calling isn't finished setting up yet.", code: "VOICE_NOT_CONFIGURED", status: 503 };
   }
-  const preflightAppSid = env.TWILIO_VOICE_PREFLIGHT_TWIML_APP_SID;
+  const preflightAppSid = config.voicePreflightTwimlAppSid;
   if (!preflightAppSid) {
     return {
       ok: false,
@@ -35,7 +37,7 @@ export async function mintPreflightToken(user: { id: string; email: string }): P
       status: 503,
     };
   }
-  if (preflightAppSid === env.TWILIO_VOICE_TWIML_APP_SID) {
+  if (preflightAppSid === config.voiceTwimlAppSid) {
     return {
       ok: false,
       error: "The call-quality test is misconfigured.",
@@ -47,9 +49,9 @@ export async function mintPreflightToken(user: { id: string; email: string }): P
   return {
     ok: true,
     token: buildVoiceAccessToken({
-      accountSid: env.TWILIO_ACCOUNT_SID,
-      apiKeySid: env.TWILIO_VOICE_API_KEY_SID!,
-      apiKeySecret: env.TWILIO_VOICE_API_KEY_SECRET!,
+      accountSid: config.accountSid,
+      apiKeySid: config.voiceApiKeySid!,
+      apiKeySecret: config.voiceApiKeySecret!,
       identity: voiceIdentityForUser(user.id),
       twimlAppSid: preflightAppSid,
       ttlSeconds,

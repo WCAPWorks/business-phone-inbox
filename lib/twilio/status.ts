@@ -73,33 +73,15 @@ export function shouldAcceptStatusUpdate(current: string | null | undefined, inc
   return incomingRank >= currentRank;
 }
 
+import { toPlainEnglishError } from "@/lib/errors/plain-english";
+
 export function twilioErrorCopy(code: string | null | undefined): string {
-  switch (String(code ?? "")) {
-    case "21610":
-      return "This number has opted out of SMS.";
-    case "21211":
-      return "The destination number is invalid.";
-    case "21612":
-      return "Twilio cannot route SMS to this number.";
-    case "21614":
-      return "This number is not a valid mobile number.";
-    case "30003":
-      return "The destination handset was unreachable.";
-    case "30004":
-      return "The message was blocked by the destination.";
-    case "30005":
-      return "The destination number is unknown.";
-    case "30006":
-      return "The destination appears to be a landline.";
-    case "30007":
-      return "A carrier filtered this message. Canadian long-code A2P traffic can be filtered.";
-    case "30008":
-      return "The carrier reported an unknown delivery error.";
-    case "30034":
-      return "US A2P registration is required for this destination.";
-    default:
-      return "The message was not delivered.";
+  const normalized = String(code ?? "").trim();
+  if (!normalized) {
+    return "The message was not delivered. Check the number and try again.";
   }
+  const plain = toPlainEnglishError({ providerCode: normalized, context: "messaging" });
+  return `${plain.title}. ${plain.action}`;
 }
 
 export function isOptOutError(code: string | null | undefined) {

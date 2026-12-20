@@ -4,7 +4,8 @@ import { calls } from "@/db/schema";
 import { requireVoicePhone } from "@/lib/business/access";
 import { newId, sha256Hex } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
-import { getEnv, isVoiceConfigured, isVoiceEnabled } from "@/lib/env";
+import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig, isRuntimeVoiceConfigured } from "@/lib/twilio/runtime-config";
 import { logInfo } from "@/lib/logging";
 import { getConversation } from "@/lib/messages/queries";
 import { destinationRejection } from "@/lib/phone";
@@ -72,14 +73,15 @@ function uuidLike(value: string) {
 
 export async function mintVoiceToken(command: MintVoiceTokenCommand): Promise<MintVoiceTokenResult> {
   const env = getEnv();
+  const config = await getRuntimeTelecomConfig();
   if (!uuidLike(command.clientCallId)) {
     return { ok: false, error: "Invalid client call id.", code: "BAD_CLIENT_CALL_ID", status: 400 };
   }
-  if (!isVoiceEnabled(env)) {
-    return { ok: false, error: "Voice calling is disabled.", code: "VOICE_DISABLED", status: 403 };
+  if (!config.voiceEnabled) {
+    return { ok: false, error: "Phone calling is turned off.", code: "VOICE_DISABLED", status: 403 };
   }
-  if (!isVoiceConfigured(env) || !env.TWILIO_ACCOUNT_SID) {
-    return { ok: false, error: "Voice calling is not configured.", code: "VOICE_NOT_CONFIGURED", status: 503 };
+  if (!isRuntimeVoiceConfigured(config) || !config.accountSid) {
+    return { ok: false, error: "Phone calling isn't finished setting up yet.", code: "VOICE_NOT_CONFIGURED", status: 503 };
   }
 
   const db = await getDb();
@@ -140,10 +142,10 @@ export async function mintVoiceToken(command: MintVoiceTokenCommand): Promise<Mi
       ok: true,
       ...mintJwt(
         {
-          TWILIO_ACCOUNT_SID: env.TWILIO_ACCOUNT_SID,
-          TWILIO_VOICE_API_KEY_SID: env.TWILIO_VOICE_API_KEY_SID!,
-          TWILIO_VOICE_API_KEY_SECRET: env.TWILIO_VOICE_API_KEY_SECRET!,
-          TWILIO_VOICE_TWIML_APP_SID: env.TWILIO_VOICE_TWIML_APP_SID!,
+          TWILIO_ACCOUNT_SID: config.accountSid,
+          TWILIO_VOICE_API_KEY_SID: config.voiceApiKeySid!,
+          TWILIO_VOICE_API_KEY_SECRET: config.voiceApiKeySecret!,
+          TWILIO_VOICE_TWIML_APP_SID: config.voiceTwimlAppSid!,
           TWILIO_VOICE_TOKEN_TTL_SECONDS: env.TWILIO_VOICE_TOKEN_TTL_SECONDS,
         },
         command.user,
@@ -169,10 +171,10 @@ export async function mintVoiceToken(command: MintVoiceTokenCommand): Promise<Mi
     ok: true,
     ...mintJwt(
       {
-        TWILIO_ACCOUNT_SID: env.TWILIO_ACCOUNT_SID,
-        TWILIO_VOICE_API_KEY_SID: env.TWILIO_VOICE_API_KEY_SID!,
-        TWILIO_VOICE_API_KEY_SECRET: env.TWILIO_VOICE_API_KEY_SECRET!,
-        TWILIO_VOICE_TWIML_APP_SID: env.TWILIO_VOICE_TWIML_APP_SID!,
+        TWILIO_ACCOUNT_SID: config.accountSid,
+        TWILIO_VOICE_API_KEY_SID: config.voiceApiKeySid!,
+        TWILIO_VOICE_API_KEY_SECRET: config.voiceApiKeySecret!,
+        TWILIO_VOICE_TWIML_APP_SID: config.voiceTwimlAppSid!,
         TWILIO_VOICE_TOKEN_TTL_SECONDS: env.TWILIO_VOICE_TOKEN_TTL_SECONDS,
       },
       command.user,

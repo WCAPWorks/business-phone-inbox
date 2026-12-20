@@ -1,5 +1,7 @@
 # Installation guide
 
+New to hosting or Twilio? Start with the step-by-step [Beginner Guide](BEGINNER-GUIDE.md). The technical guide below covers all deployment options and environment variables.
+
 ## Recommended deployment: Railway + Twilio (2 accounts)
 
 The primary supported deployment is one consolidated host plus Twilio:
@@ -34,7 +36,7 @@ npm ci                 # downloads the app's code libraries (one time only)
 npm run env:generate
 ```
 
-This generates the installation token, cron secret, auth secret, and Web Push (VAPID) keys, and writes them to `.env.generated.local` (owner-only file, gitignored). Copy each value into your host's environment settings, then delete the file. Secret values are never printed by the script.
+This generates the installation token, cron secret, auth secret, credential encryption key (`OBP_CREDENTIALS_KEY`), and Web Push (VAPID) keys, and writes them to `.env.generated.local` (owner-only file, gitignored). Copy each value into your host's environment settings, then delete the file. Secret values are never printed by the script. It refuses to overwrite an existing `.env.generated.local`.
 
 ## 2a. Docker Compose (portable)
 
@@ -51,9 +53,9 @@ Migrations are tracked and idempotent: re-running `db:migrate` only applies what
 
 ## 2b. Railway
 
-Use the one-click [Deploy on Railway](https://railway.com/deploy/business-phone-inbox) template to provision the services in one project: the `app` service, `postgres` (reachable only inside the project, never public), and a background `worker` service for scheduled messages. It generates `BETTER_AUTH_SECRET`, `OBP_INSTALL_TOKEN`, `OBP_CRON_SECRET`, and `POSTGRES_PASSWORD` **once** (Railway preserves generated secrets across redeploys and restarts, so existing logins and passkeys keep working), runs `npm run db:migrate` automatically before each deploy (a failed migration stops the deploy instead of starting a broken app), and health-checks the app at `/api/install/status`. Full template details: [docs/RAILWAY-TEMPLATE.md](RAILWAY-TEMPLATE.md).
+Use the one-click [Deploy on Railway](https://railway.com/deploy/business-phone-inbox) template to provision the services in one project: the `app` service, `postgres` (reachable only inside the project, never public), and a background `worker` service for scheduled messages. It generates `BETTER_AUTH_SECRET`, `OBP_CREDENTIALS_KEY`, `OBP_INSTALL_TOKEN`, `OBP_CRON_SECRET`, and `POSTGRES_PASSWORD` **once** (Railway preserves generated secrets across redeploys and restarts, so existing logins, passkeys, and encrypted Twilio credentials keep working), shares configuration between `app` and `worker` with service references, runs `npm run db:migrate` automatically before each deploy (a failed migration stops the deploy instead of starting a broken app), and health-checks the app at `/api/install/status`. Full template details: [docs/RAILWAY-TEMPLATE.md](RAILWAY-TEMPLATE.md).
 
-1. **One-click template (recommended):** Open [Deploy on Railway](https://railway.com/deploy/business-phone-inbox), review the services and provider costs, and click Deploy. Once online, open the generated `https://` domain at `/setup`, create your administrator account, and enter the `OBP_INSTALL_TOKEN` from the `app` service variables. Leave `TWILIO_LIVE_SEND_ENABLED=false` until Twilio is connected and tested.
+1. **One-click template (recommended):** Open [Deploy on Railway](https://railway.com/deploy/business-phone-inbox), review the services and provider costs, and click Deploy. Once online, open the generated `https://` domain at `/setup`, create your administrator account, and enter the `OBP_INSTALL_TOKEN` from the `app` service variables. You can connect Twilio right inside the guided Setup Wizard that follows; live sending remains off until you turn it on.
 2. **Manual setup (alternative):** Create a Railway project with PostgreSQL and two services sourced from this repository. For both services, use the Dockerfile, set `DATABASE_URL` to a reference to the Postgres service's private connection URL, set `OBP_DB_DRIVER=pg`, and provide a generated `BETTER_AUTH_SECRET`. Run `npm run start` on the app and `npm run worker` on the worker. Set the app's pre-deploy command to `npm run db:migrate` and its health check to `/api/install/status`. Add a public HTTPS domain to the app only, and set app installation/cron secrets from step 1 above.
 3. **Origins & custom domains:** In the template, `APP_ORIGIN`, `BETTER_AUTH_URL`, and `TWILIO_WEBHOOK_BASE_URL` are derived from `RAILWAY_PUBLIC_DOMAIN`. If you deploy manually or later attach your own custom domain, set those three variables explicitly to `https://your-domain` (no trailing slash) and redeploy both `app` and `worker`.
 4. **Web Push (optional):** Web Push keys (`VAPID_PRIVATE_KEY` and `NEXT_PUBLIC_VAPID_PUBLIC_KEY`) are **omitted by default** in the template, so notifications stay off until you add them. Generate a pair once on your own computer with `npm run env:generate` and copy `VAPID_PRIVATE_KEY` and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` into the `app` service variables when ready. Nothing else depends on them.
@@ -89,8 +91,8 @@ The one-time setup code is the value of `OBP_INSTALL_TOKEN`. Restrict /setup to 
 
 1. Open `/setup`. If you are signed out, it asks you to sign in first: tap **Sign in**, create your administrator account there (email + password; you can add a passkey and MFA later under Settings → Security), and you return to `/setup` automatically. No email verification service is required.
 2. Review [operator responsibilities](../DISCLAIMER.md) and acknowledge receipt locally. Paste the installation token (`OBP_INSTALL_TOKEN` from your hosting settings), name your business, pick a web address and time zone, and optionally add your business number. The token works exactly once.
-3. You land on **Settings → Phone connection**: a plain-language checklist for connecting Twilio, adding/selecting your number, and routing texts. Incoming *calls* routing is never changed automatically (see section 4).
-4. Invite your team from Settings → Team (expiring, single-use links you share yourself), install the app on your phone (section 4 in docs/TWILIO.md / PWA guidance in the app), and send one controlled test text to your own number.
+3. You land on the **Setup Wizard** (`/w/<slug>/onboarding`), a plain-language guided flow for connecting Twilio (encrypted in your database with `OBP_CREDENTIALS_KEY`), selecting an existing phone number, choosing messaging/voice capabilities, reviewing the webhook plan, and running diagnostics. You can pause and finish later at any time.
+4. Invite your team from Settings → Team (expiring, single-use links you share yourself), install the app on your phone (PWA guidance in the app), and send one controlled test text to your own number when ready.
 
 ## 4. Connect Twilio and verify (checklist)
 

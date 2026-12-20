@@ -1,6 +1,6 @@
 # Your responsibilities and our terms
 
-Business Phone Inbox v1.1.1 • Effective 18 December 2026 • Notice 1.1.1-2026-12-18.3
+Business Phone Inbox v1.2.0 • Effective 20 December 2026 • Notice 1.2.0-2026-12-20
 
 ## Emergency calls
 
@@ -20,7 +20,7 @@ Check forwarding numbers and avoid sending calls back to the same line. Restrict
 
 ## Protect your team and customers
 
-Control who can sign in, protect account keys and use a second sign-in step. Keep software up to date, back up your data and test recovery. Make separate arrangements for voicemail held by your provider. Protect recordings and exports, explain your privacy practices, limit how long you keep information and respond to security incidents.
+Control who can sign in, protect account keys and use a second sign-in step. If you save Twilio credentials inside the app, back up `OBP_CREDENTIALS_KEY` separately from your database — without that key, encrypted credentials cannot be recovered. Review the setup plan before approving any Twilio phone number changes or sending test messages (which may incur provider charges). Keep software up to date, back up your data and test recovery. Make separate arrangements for voicemail held by your provider. Protect recordings and exports, explain your privacy practices, limit how long you keep information and respond to security incidents.
 
 ## Before you call, record or send messages
 

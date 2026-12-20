@@ -1,6 +1,6 @@
 import { logWarn } from "@/lib/logging";
 import { assertWebhookRateLimit, RateLimitError } from "@/lib/security/rate-limit";
-import { assertExpectedAccount, parseFormParams, validateTwilioSignature, webhookUrl } from "@/lib/twilio/validate";
+import { assertExpectedAccountAsync, parseFormParams, validateTwilioSignatureAsync, webhookUrl } from "@/lib/twilio/validate";
 import { saveVoicemailFromCallback } from "@/lib/voice/voicemail";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     }
     throw error;
   }
-  const valid = validateTwilioSignature({
+  const valid = await validateTwilioSignatureAsync({
     signature: request.headers.get("x-twilio-signature"),
     url: webhookUrl("/api/twilio/voicemail-status"),
     params,
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     return new Response("Forbidden", { status: 403 });
   }
   try {
-    assertExpectedAccount(params);
+    await assertExpectedAccountAsync(params);
   } catch {
     return new Response("Forbidden", { status: 403 });
   }

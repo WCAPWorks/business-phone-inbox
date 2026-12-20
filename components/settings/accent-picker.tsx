@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Check } from "lucide-react";
 import { ACCENT_PRESETS, DEFAULT_ACCENT_COLOR, validateAccentColor } from "@/lib/branding";
+import { useWorkspaceTheme } from "@/components/workspace/workspace-theme-provider";
 
 /**
- * Workspace accent picker: preset swatches plus an optional custom
- * hex. Applies a live preview through the `--brand-accent` variable
- * on the document root while editing; the saved value is applied by
- * the workspace layout on the next load.
+ * Workspace accent picker: preset swatches plus an optional custom hex.
+ *
+ * Inside a workspace shell, previews flow through WorkspaceThemeProvider so
+ * navigating away or unmounting never strips a saved accent from `:root`.
+ * Outside a workspace (e.g. /setup), applies a scoped document preview and
+ * restores the previous value on unmount.
  */
 export function AccentPicker({
   value,
@@ -19,19 +22,38 @@ export function AccentPicker({
   onChange: (hex: string) => void;
   preview?: boolean;
 }) {
-  const initial = useRef(value);
+  const theme = useWorkspaceTheme();
+  const setPreviewAccent = theme?.setPreviewAccent ?? null;
+  const clearPreview = theme?.clearPreview ?? null;
+  const validHex = validateAccentColor(value);
+  const valid = validHex !== null;
+
   useEffect(() => {
-    if (!preview) return;
+    if (!preview || !setPreviewAccent) return;
+    if (validHex) setPreviewAccent(validHex);
+  }, [preview, setPreviewAccent, validHex]);
+
+  // Clear preview ONLY on picker unmount (navigation away without saving).
+  // `clearPreview` is memoized with stable identity so clicks never trigger cleanup.
+  useEffect(() => {
+    if (!preview || !clearPreview) return;
+    return () => {
+      clearPreview();
+    };
+  }, [preview, clearPreview]);
+
+  // Standalone fallback (e.g. /setup where WorkspaceThemeProvider is absent).
+  useEffect(() => {
+    if (!preview || theme || !validHex) return;
     const root = document.documentElement;
     const previous = root.style.getPropertyValue("--brand-accent");
-    root.style.setProperty("--brand-accent", value);
+    root.style.setProperty("--brand-accent", validHex);
     return () => {
       if (previous) root.style.setProperty("--brand-accent", previous);
       else root.style.removeProperty("--brand-accent");
     };
-  }, [value, preview, initial]);
+  }, [preview, theme, validHex]);
 
-  const valid = validateAccentColor(value) !== null;
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Accent colour">
@@ -47,7 +69,11 @@ export function AccentPicker({
               title={preset.name}
               onClick={() => onChange(preset.hex)}
               className="ios-press flex h-11 w-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              style={{ backgroundColor: preset.hex, boxShadow: selected ? "0 0 0 2px var(--surface-solid), 0 0 0 4px currentColor" : undefined, color: preset.hex }}
+              style={{
+                backgroundColor: preset.hex,
+                boxShadow: selected ? "0 0 0 2px var(--surface-solid), 0 0 0 4px currentColor" : undefined,
+                color: preset.hex,
+              }}
             >
               {selected ? <Check className="h-5 w-5 text-white" strokeWidth={3} aria-hidden /> : null}
             </button>
@@ -65,7 +91,7 @@ export function AccentPicker({
         </label>
       </div>
       <label className="mt-3 block text-[13px] font-medium text-muted" htmlFor="accent-custom-hex">
-        Custom hex (optional)
+        Custom colour code (optional)
       </label>
       <input
         id="accent-custom-hex"
@@ -78,7 +104,7 @@ export function AccentPicker({
       />
       {!valid ? (
         <p role="alert" className="mt-1.5 text-[13px] leading-snug text-danger">
-          Use a hex colour like #2563eb. Very pale colours are not allowed because white button text must stay readable.
+          Pick one of the colours above or enter a slightly darker colour code like #2563eb so white button text stays easy to read.
         </p>
       ) : null}
     </div>

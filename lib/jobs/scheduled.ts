@@ -1,10 +1,11 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm";
-import { businessMemberships, businesses, messages, scheduledMessages } from "@/db/schema";
+import { businessMemberships, businesses, messages, scheduledMessages, workerHeartbeats } from "@/db/schema";
 import { BusinessError } from "@/lib/business/access";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { newId, secretsEqual, sha256Hex } from "@/lib/crypto";
 import { logInfo, logWarn } from "@/lib/logging";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { sendOutboundSms } from "@/lib/messages/send";
 import { getConversation } from "@/lib/messages/queries";
 import { estimateSegments } from "@/lib/twilio/segmentation";
@@ -49,6 +50,7 @@ export async function createScheduledMessage(input: {
   // would strand the row.
   await loadSendAttachments(attachmentIds, input.conversationId, input.user.id);
   if (conversation.optedOutAt) throw httpError(409, "OPTED_OUT", "This number has opted out of SMS.");
+  const config = await getRuntimeTelecomConfig();
   const now = new Date();
   const inserted = await db.insert(scheduledMessages).values({
     id: newId(),
@@ -62,6 +64,7 @@ export async function createScheduledMessage(input: {
     status: "pending",
     clientRequestId: newId(),
     attempts: 0,
+    accountSid: config.accountSid,
     createdAt: now,
     updatedAt: now,
   }).returning();
@@ -222,6 +225,37 @@ export async function recoverStrandedScheduledMessages(): Promise<{ recovered: n
   return { recovered: stranded.length, markedSent };
 }
 
+export async function recordWorkerHeartbeat(input: {
+  workerName: string;
+  processed: number;
+  error?: string | null;
+}) {
+  try {
+    const db = await getDb();
+    const now = new Date();
+    await db
+      .insert(workerHeartbeats)
+      .values({
+        workerName: input.workerName,
+        lastSeenAt: now,
+        lastProcessed: input.processed,
+        lastError: input.error ? input.error.slice(0, 300) : null,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: workerHeartbeats.workerName,
+        set: {
+          lastSeenAt: now,
+          lastProcessed: input.processed,
+          lastError: input.error ? input.error.slice(0, 300) : null,
+          updatedAt: now,
+        },
+      });
+  } catch {
+    // Heartbeat persistence is best-effort and must never break job execution.
+  }
+}
+
 export async function processDueScheduledMessages(limit = 25): Promise<{ processed: number; sent: number; failed: number; recovered: number }> {
   const db = await getDb();
   const { recovered } = await recoverStrandedScheduledMessages();
@@ -260,6 +294,17 @@ export async function processDueScheduledMessages(limit = 25): Promise<{ process
     }
 
     const [business] = await db.select({ slug: businesses.slug }).from(businesses).where(eq(businesses.id, row.businessId)).limit(1);
+    const activeConfig = await getRuntimeTelecomConfig();
+    if (row.accountSid && activeConfig.accountSid && row.accountSid !== activeConfig.accountSid) {
+      await db.update(scheduledMessages).set({
+        status: "failed",
+        lastError: "ACCOUNT_CHANGED: Scheduled message paused because the connected Twilio account changed.",
+        updatedAt: new Date(),
+      }).where(eq(scheduledMessages.id, row.id));
+      failed++;
+      logWarn("scheduled.account_changed", { scheduledId: row.id });
+      continue;
+    }
     // One bad row (deleted attachment, provider outage) must never abort
     // the rest of the batch: mark it failed and continue.
     let outcome: Awaited<ReturnType<typeof sendOutboundSms>>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronLeft, Ellipsis, ListChecks, Trash2, X } from "lucide-react";
 import { applyGlobalBadge } from "@/lib/client/push";
 import Link from "next/link";
@@ -84,6 +84,12 @@ export function ThreadView({
   const { message: toast, show: showToast } = useToastMessage();
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasOlder, setHasOlder] = useState(initialMessages.length >= 50);
+  const pendingScrollAdjustRef = useRef<number | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const atBottomRef = useRef(true);
+  const scrolledUpRef = useRef(false);
   const sendingRef = useRef(false);
   const revision = useRef(initialRevision);
   /* Animation bookkeeping; mutated only inside callbacks, never during render. */
@@ -199,7 +205,46 @@ export function ThreadView({
     }
   }, `${businessSlug}:${header.id}`);
 
-  useVisibilityPoll(refresh);
+  useLayoutEffect(() => {
+    const delta = pendingScrollAdjustRef.current;
+    if (delta === null) return;
+    pendingScrollAdjustRef.current = null;
+    const el = scroller.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight - delta;
+    }
+  }, [items]);
+
+  const loadOlder = useCallback(async () => {
+    if (loadingOlder || !hasOlder || items.length === 0) return;
+    const oldest = items[0];
+    const el = scroller.current;
+    const prevHeight = el ? el.scrollHeight - el.scrollTop : 0;
+    setLoadingOlder(true);
+    try {
+      const params = new URLSearchParams({ before: oldest.createdAt });
+      const data = await api<{ items?: MessageDto[] }>(
+        withBusiness(businessSlug, `/api/conversations/${header.id}/messages?${params}`),
+      );
+      const older = data.items ?? [];
+      if (older.length < 50) setHasOlder(false);
+      if (older.length > 0) {
+        pendingScrollAdjustRef.current = prevHeight;
+        setItems((current) => {
+          const seen = new Set(current.map((m) => m.id));
+          const merged = [...older.filter((m) => !seen.has(m.id)), ...current];
+          merged.forEach((m) => knownIds.add(m.id));
+          return merged;
+        });
+      }
+    } catch {
+      // Keep current scroll and messages intact on transient error.
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [loadingOlder, hasOlder, items, businessSlug, header.id, knownIds]);
+
+  useVisibilityPoll(refresh, undefined, { immediate: false });
   usePushRefresh(() => void refresh(), header.id);
 
   const send = useCallback(
@@ -226,15 +271,22 @@ export function ThreadView({
       });
       try {
         /* One request per tap: the clientRequestId makes retries idempotent server-side. */
-        await api(withBusiness(businessSlug, "/api/messages/send"), {
+        const result = await api<{ message?: MessageDto }>(withBusiness(businessSlug, "/api/messages/send"), {
           method: "POST",
           body: JSON.stringify({ conversationId: header.id, body, clientRequestId, attachmentIds }),
         });
-        setPending((current) => current.filter((item) => item.clientRequestId !== clientRequestId));
-        await refresh();
+        if (result.message) {
+          const confirmed = result.message;
+          knownIds.add(confirmed.id);
+          setItems((current) => (current.some((m) => m.id === confirmed.id) ? current : [...current, confirmed]));
+          setPending((current) => current.filter((item) => item.clientRequestId !== clientRequestId));
+        } else {
+          setPending((current) => current.filter((item) => item.clientRequestId !== clientRequestId));
+          await refresh();
+        }
         requestAnimationFrame(() => {
           const el = scroller.current;
-          if (el) el.scrollTop = el.scrollHeight;
+          if (el && atBottomRef.current) el.scrollTop = el.scrollHeight;
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Could not send.";
@@ -247,7 +299,7 @@ export function ThreadView({
         sendingRef.current = false;
       }
     },
-    [businessSlug, header.id, refresh],
+    [businessSlug, header.id, knownIds, refresh],
   );
 
   const retry = useCallback(
@@ -445,15 +497,36 @@ export function ThreadView({
         ref={scroller}
         className="smooth-scroll flex-1 overflow-y-auto"
         onScroll={() => {
-          const el = scroller.current;
-          if (!el) return;
-          const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-          atBottom.current = bottom;
-          setScrolledUp(!bottom && el.scrollTop > 320);
-          if (bottom) setNewCount(0);
+          if (scrollRafRef.current !== null) return;
+          scrollRafRef.current = window.requestAnimationFrame(() => {
+            scrollRafRef.current = null;
+            const el = scroller.current;
+            if (!el) return;
+            const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            const nextScrolledUp = !bottom && el.scrollTop > 320;
+            atBottom.current = bottom;
+            atBottomRef.current = bottom;
+            if (nextScrolledUp !== scrolledUpRef.current) {
+              scrolledUpRef.current = nextScrolledUp;
+              setScrolledUp(nextScrolledUp);
+            }
+            if (bottom) setNewCount((c) => (c === 0 ? c : 0));
+          });
         }}
       >
         <div className="thread-column px-4 pb-5 pt-2">
+          {hasOlder && grouped.length > 0 ? (
+            <div className="mb-3 flex justify-center">
+              <button
+                type="button"
+                disabled={loadingOlder}
+                onClick={() => void loadOlder()}
+                className="ios-press rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-brand ring-1 ring-hairline disabled:opacity-50"
+              >
+                {loadingOlder ? "Loading earlier messages…" : "Load earlier messages"}
+              </button>
+            </div>
+          ) : null}
           {grouped.length === 0 ? (
             <p className="px-8 py-16 text-center text-[15px] leading-snug text-muted">
               No messages here. Cleared threads stay in the inbox until you delete the conversation.

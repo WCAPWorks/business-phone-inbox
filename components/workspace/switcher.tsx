@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { workspacePath } from "@/lib/business/paths";
+import { clearWorkspaceCache } from "@/lib/client/workspace-cache";
 
 export function WorkspaceSwitcher({
   current,
@@ -22,7 +23,10 @@ export function WorkspaceSwitcher({
         value={current.slug}
         onChange={(event) => {
           const slug = event.target.value;
-          if (slug && slug !== current.slug) router.push(workspacePath(slug, "/inbox"));
+          if (slug && slug !== current.slug) {
+            clearWorkspaceCache();
+            router.push(workspacePath(slug, "/inbox"));
+          }
         }}
         className="obp-select max-w-[220px] bg-transparent text-[13px] font-semibold text-ink"
       >

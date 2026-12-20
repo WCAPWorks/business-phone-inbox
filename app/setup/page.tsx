@@ -94,7 +94,7 @@ export default function SetupPage() {
           accentColor,
         }),
       });
-      router.push(`/w/${result.slug}/settings?welcome=twilio`);
+      router.push(`/w/${result.slug}/onboarding`);
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Setup could not be completed. Try again.");

@@ -2,6 +2,8 @@
 
 Twilio is the supported telephony provider. You need your own Twilio account and number; this software ships with no Twilio credentials and no default number.
 
+For most business owners, use the guided in-app **Setup Wizard** (**Settings → Phone connection → Open setup wizard** or `/w/<slug>/onboarding`) to connect Twilio, pick an existing number, review the proposed webhook plan, and run diagnostics. The manual environment-variable steps below remain fully supported for advanced operators and take precedence over in-app settings. See [docs/CONFIGURATION.md](CONFIGURATION.md) for precedence and encryption details.
+
 ## Messaging setup
 
 1. In Twilio Console, buy or bring a number with SMS capability (and MMS if you want photo messages). Note its E.164 number (`+1…`) and Phone Number SID.
@@ -20,7 +22,7 @@ Compliance prerequisites (A2P 10DLC in the US, carrier rules, consent/opt-out ha
 
 ## Voice setup (inbound), explicit opt-in only
 
-Inbound browser calling additionally requires changing the number's **Voice** webhook. The app never does this for you and has no code path that can. Only when a workspace's Settings → Incoming calls mode is set to "Ring my team in the browser" should an operator manually point the Voice URL at `https://YOUR-DOMAIN/api/twilio/voice-inbound`. In `external_receptionist` or `disabled` mode that webhook returns empty TwiML and dials nothing. Full details: docs/VOICE-INBOUND.md.
+Inbound browser calling additionally requires changing the number's **Voice** webhook. With the in-app setup wizard, this happens only if you explicitly pick inbound browser calling, review the conflict-checked plan, and confirm it—existing external voice routing and receptionist integrations are never silently overwritten. For manual setup, only when a workspace's Settings → Incoming calls mode is set to "Ring my team in the browser" should an operator manually point the Voice URL at `https://YOUR-DOMAIN/api/twilio/voice-inbound`. In `external_receptionist` or `disabled` mode that webhook returns empty TwiML and dials nothing. Full details: docs/VOICE-INBOUND.md.
 
 ## Costs
 

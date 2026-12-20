@@ -3,22 +3,46 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { attachments } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
+
+function signatureWithSecret(secret: string, id: string, expires: string) {
+  return createHmac("sha256", secret).update(`mms-media:${id}:${expires}`).digest("hex");
+}
 
 function signature(id: string, expires: string) {
   const secret = getEnv().TWILIO_AUTH_TOKEN;
   if (!secret) throw new Error("Media signing is not configured.");
-  return createHmac("sha256", secret).update(`mms-media:${id}:${expires}`).digest("hex");
+  return signatureWithSecret(secret, id, expires);
 }
+
 export function providerMediaUrl(id: string) {
   const env = getEnv();
   const expires = String(Math.floor(Date.now() / 1000) + 3600);
   return `${(env.TWILIO_WEBHOOK_BASE_URL ?? env.APP_ORIGIN).replace(/\/$/, "")}/api/twilio/media/${id}?expires=${expires}&token=${signature(id, expires)}`;
 }
+
+export async function providerMediaUrlAsync(id: string) {
+  const env = getEnv();
+  const config = await getRuntimeTelecomConfig();
+  if (!config.authToken) throw new Error("Media signing is not configured.");
+  const expires = String(Math.floor(Date.now() / 1000) + 3600);
+  return `${(env.TWILIO_WEBHOOK_BASE_URL ?? env.APP_ORIGIN).replace(/\/$/, "")}/api/twilio/media/${id}?expires=${expires}&token=${signatureWithSecret(config.authToken, id, expires)}`;
+}
+
 export function validMediaToken(id: string, url: URL) {
   const expires = url.searchParams.get("expires") ?? "";
   const token = url.searchParams.get("token") ?? "";
   if (!/^\d{10}$/.test(expires) || Number(expires) < Date.now() / 1000 || Number(expires) > Date.now() / 1000 + 3600 || !/^[a-f0-9]{64}$/.test(token)) return false;
   return timingSafeEqual(Buffer.from(token), Buffer.from(signature(id, expires)));
+}
+
+export async function validMediaTokenAsync(id: string, url: URL) {
+  const expires = url.searchParams.get("expires") ?? "";
+  const token = url.searchParams.get("token") ?? "";
+  if (!/^\d{10}$/.test(expires) || Number(expires) < Date.now() / 1000 || Number(expires) > Date.now() / 1000 + 3600 || !/^[a-f0-9]{64}$/.test(token)) return false;
+  const config = await getRuntimeTelecomConfig();
+  if (!config.authToken) return false;
+  return timingSafeEqual(Buffer.from(token), Buffer.from(signatureWithSecret(config.authToken, id, expires)));
 }
 export async function loadSendAttachments(ids: string[], conversationId: string, userId: string) {
   if (!ids.length) return [];

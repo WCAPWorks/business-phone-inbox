@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { prepareImage } from "@/lib/media/prepare-image";
 import { api } from "@/lib/client/api";
 import { withBusiness } from "@/lib/business/paths";
@@ -66,7 +66,7 @@ export function Composer({
   }
   const [locked, setLocked] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
-  const estimate = estimateSegments(value, { smartEncode: true });
+  const estimate = useMemo(() => estimateSegments(value, { smartEncode: true }), [value]);
   const over = estimate.segments > maxSegments;
   const empty = value.trim().length === 0;
 
@@ -88,20 +88,34 @@ export function Composer({
     return () => window.clearTimeout(timer);
   }, [businessSlug, conversationId]);
 
+  const draftSaveTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    try {
-      if (value) window.sessionStorage.setItem(draftKey(businessSlug, conversationId), value);
-      else window.sessionStorage.removeItem(draftKey(businessSlug, conversationId));
-    } catch {
-      /* private mode: typing still works, it just isn't restored */
-    }
+    if (draftSaveTimerRef.current !== null) window.clearTimeout(draftSaveTimerRef.current);
+    draftSaveTimerRef.current = window.setTimeout(() => {
+      draftSaveTimerRef.current = null;
+      try {
+        if (value) window.sessionStorage.setItem(draftKey(businessSlug, conversationId), value);
+        else window.sessionStorage.removeItem(draftKey(businessSlug, conversationId));
+      } catch {
+        /* private mode: typing still works, it just isn't restored */
+      }
+    }, 250);
+    return () => {
+      if (draftSaveTimerRef.current !== null) {
+        window.clearTimeout(draftSaveTimerRef.current);
+        draftSaveTimerRef.current = null;
+      }
+    };
   }, [value, businessSlug, conversationId]);
 
   useEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 124)}px`;
+    const raf = window.requestAnimationFrame(() => {
+      const el = area.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 124)}px`;
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [value]);
 
   const blocked = offline || optedOut || locked || uploading || (empty && !images.length) || over;

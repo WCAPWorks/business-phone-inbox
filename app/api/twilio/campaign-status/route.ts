@@ -2,7 +2,7 @@ import { EMPTY_TWIML } from "@/lib/constants";
 import { logWarn } from "@/lib/logging";
 import { applyStatusCallback } from "@/lib/messages/status-callback";
 import { assertWebhookRateLimit, RateLimitError } from "@/lib/security/rate-limit";
-import { assertExpectedAccount, parseFormParams, validateTwilioSignature, webhookUrl } from "@/lib/twilio/validate";
+import { assertExpectedAccountAsync, parseFormParams, validateTwilioSignatureAsync, webhookUrl } from "@/lib/twilio/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     throw error;
   }
   const signature = request.headers.get("x-twilio-signature");
-  const valid = validateTwilioSignature({
+  const valid = await validateTwilioSignatureAsync({
     signature,
     url: webhookUrl("/api/twilio/campaign-status"),
     params,
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return new Response("Forbidden", { status: 403 });
   }
   try {
-    assertExpectedAccount(params);
+    await assertExpectedAccountAsync(params);
   } catch {
     return new Response("Forbidden", { status: 403 });
   }

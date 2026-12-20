@@ -1,17 +1,20 @@
 import { requireSmsPhone } from "@/lib/business/access";
-import { loadSendAttachments, providerMediaUrl } from "@/lib/media/server";
+import { loadSendAttachments, providerMediaUrlAsync } from "@/lib/media/server";
 import { and, eq, sql } from "drizzle-orm";
 import { conversations, messages, sendRequests } from "@/db/schema";
 import { VALIDITY_PERIOD_SECONDS } from "@/lib/constants";
 import { newId, sha256Hex } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
-import { getEnv, isLiveSendEnabled } from "@/lib/env";
+import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { syncContactForConversation } from "@/lib/contacts/service";
 import { logError, logInfo, logWarn } from "@/lib/logging";
 import { notifyOutbound } from "@/lib/push/notify";
 import { assertSendRateLimit } from "@/lib/security/rate-limit";
 import { estimateSegments } from "@/lib/twilio/segmentation";
-import { assertLiveSendAllowed, getSmsProvider } from "@/lib/twilio/get-provider";
+import { assertLiveSendAllowedAsync, getSmsProviderAsync } from "@/lib/twilio/get-provider";
+import { toDto } from "@/lib/messages/queries";
+import type { MessageDto } from "@/lib/messages/types";
 import { webhookUrl } from "@/lib/twilio/validate";
 import { isOptOutError, mapTwilioStatus } from "@/lib/twilio/status";
 import { previewText } from "@/lib/time";
@@ -28,7 +31,7 @@ export type SendCommand = {
 };
 
 export type SendOutcome =
-  | { ok: true; messageId: string; sendRequestId: string; state: string; live: boolean; replayed: boolean }
+  | { ok: true; messageId: string; sendRequestId: string; state: string; live: boolean; replayed: boolean; message?: MessageDto }
   | { ok: false; error: string; code: string; status: number; sendRequestId?: string; state?: string };
 
 function uuidLike(value: string) {
@@ -56,12 +59,13 @@ export async function sendOutboundSms(command: SendCommand, schedule?: (work: ()
     };
   }
 
+  let runtimeConfig: Awaited<ReturnType<typeof assertLiveSendAllowedAsync>>;
   try {
-    assertLiveSendAllowed();
+    runtimeConfig = await assertLiveSendAllowedAsync();
   } catch {
     return {
       ok: false,
-      error: "Live SMS sending is disabled. The kill switch is off.",
+      error: "Live texting is turned off right now. Turn it on in Settings → Phone connection when you're ready.",
       code: "LIVE_SEND_DISABLED",
       status: 403,
     };
@@ -127,7 +131,7 @@ export async function sendOutboundSms(command: SendCommand, schedule?: (work: ()
           const [fresh] = await db.select({ id: messages.id }).from(messages)
             .where(eq(messages.clientRequestId, command.clientRequestId)).limit(1);
           if (fresh) {
-            return { ok: true, messageId: fresh.id, sendRequestId: claimed.row.id, state: "accepted", live: isLiveSendEnabled(env), replayed: true };
+            return { ok: true, messageId: fresh.id, sendRequestId: claimed.row.id, state: "accepted", live: runtimeConfig.liveSendEnabled, replayed: true };
           }
           const [row] = await db.select({ state: sendRequests.state }).from(sendRequests)
             .where(eq(sendRequests.id, claimed.row.id)).limit(1);
@@ -153,7 +157,7 @@ export async function sendOutboundSms(command: SendCommand, schedule?: (work: ()
       messageId: existingMessage?.id ?? claimed.row.id,
       sendRequestId: claimed.row.id,
       state: claimed.row.state,
-      live: isLiveSendEnabled(env),
+      live: runtimeConfig.liveSendEnabled,
       replayed: true,
     };
   }
@@ -185,16 +189,21 @@ export async function sendOutboundSms(command: SendCommand, schedule?: (work: ()
     .set({ state: "sending", providerAttemptedAt: new Date(), updatedAt: new Date() })
     .where(eq(sendRequests.id, claimed.row.id));
 
-  const provider = getSmsProvider();
+  const provider = await getSmsProviderAsync();
   const live = provider.id === "twilio";
+  const currentConfig = await getRuntimeTelecomConfig();
+  const mediaUrls = media.length
+    ? await Promise.all(media.map((item) => providerMediaUrlAsync(item.attachmentId)))
+    : undefined;
   const result = await provider.send({
     to: conversation.remotePhoneE164,
     from: fromPhone.phoneE164,
+    messagingServiceSid: currentConfig.messagingServiceSid || undefined,
     body,
     statusCallback: webhookUrl("/api/twilio/status"),
     validityPeriod: VALIDITY_PERIOD_SECONDS,
     smartEncoded: true,
-    mediaUrl: media.length ? media.map((item) => providerMediaUrl(item.attachmentId)) : undefined,
+    mediaUrl: mediaUrls,
   });
 
   if (result.kind === "accepted") {
@@ -263,7 +272,32 @@ export async function sendOutboundSms(command: SendCommand, schedule?: (work: ()
     };
     if (schedule) schedule(deliver);
     else await deliver();
-    return { ok: true, messageId, sendRequestId: claimed.row.id, state: "accepted", live, replayed: false };
+    const providerStatus = result.status || "queued";
+    const numSegments = result.numSegments ?? estimate.segments;
+    return {
+      ok: true,
+      messageId,
+      sendRequestId: claimed.row.id,
+      state: "accepted",
+      live,
+      replayed: false,
+      message: toDto(
+        {
+          id: messageId,
+          direction: "outbound",
+          body,
+          createdAt,
+          providerStatus,
+          errorCode: null,
+          errorMessage: null,
+          sentByName: command.user.name,
+          numMedia: media.length,
+          media,
+          numSegments,
+        },
+        command.businessSlug,
+      ),
+    };
   }
 
   if (result.kind === "rejected") {

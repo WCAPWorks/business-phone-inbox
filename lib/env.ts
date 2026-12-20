@@ -44,6 +44,9 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_ORIGIN: z.string().min(1).default("http://localhost:3000"),
   APP_TIME_ZONE: z.string().min(1).default(DEFAULT_TIME_ZONE),
+  // Encryption key for runtime-managed Twilio credentials (OBP_CREDENTIALS_KEY).
+  CREDENTIALS_KEY: z.string().optional(),
+  CREDENTIALS_PREVIOUS_KEYS: z.string().optional(),
   // Optional email gate. Empty means "any authenticated account may sign in;
   // workspace membership still gates all business data". Set it to restrict
   // which accounts can become operators. See docs/AUTH.md.
@@ -114,9 +117,26 @@ const schema = z.object({
 export type AppEnv = z.infer<typeof schema>;
 
 let cached: AppEnv | null = null;
+const resetListeners: Array<() => void> = [];
+
+export function registerEnvResetListener(listener: () => void) {
+  resetListeners.push(listener);
+}
 
 export function resetEnvCache() {
   cached = null;
+  for (const listener of resetListeners) listener();
+}
+
+/**
+ * Returns true/false when the operator explicitly set an environment variable
+ * to a non-empty string, or undefined when unset/empty so app-managed settings
+ * can apply cleanly without ambiguous defaults.
+ */
+export function rawEnvBooleanOverride(name: string): boolean | undefined {
+  const raw = process.env[name];
+  if (raw == null || raw.trim() === "") return undefined;
+  return ["1", "true", "yes", "on"].includes(raw.trim().toLowerCase());
 }
 
 /**
@@ -131,8 +151,15 @@ function withLegacyAliases(source: NodeJS.ProcessEnv): Record<string, string | u
     }
     return undefined;
   };
+  const derivedOrigin =
+    !source.APP_ORIGIN && source.RAILWAY_PUBLIC_DOMAIN
+      ? `https://${source.RAILWAY_PUBLIC_DOMAIN.replace(/^https?:\/\//i, "").replace(/\/$/, "")}`
+      : source.APP_ORIGIN;
   return {
     ...source,
+    APP_ORIGIN: derivedOrigin,
+    CREDENTIALS_KEY: pick("OBP_CREDENTIALS_KEY", "CREDENTIALS_KEY"),
+    CREDENTIALS_PREVIOUS_KEYS: pick("OBP_CREDENTIALS_PREVIOUS_KEYS", "CREDENTIALS_PREVIOUS_KEYS"),
     DB_DRIVER: pick("OBP_DB_DRIVER", "DB_DRIVER"),
     TEST_AUTH_SECRET: pick("OBP_TEST_AUTH_SECRET", "TEST_AUTH_SECRET"),
     ALLOW_MOCK_SEND: pick("OBP_ALLOW_MOCK_SEND", "ALLOW_MOCK_SEND"),

@@ -5,7 +5,8 @@ import { calls } from "@/db/schema";
 import { requireOperatorCallback, requireVoicePhone } from "@/lib/business/access";
 import { newId } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
-import { getEnv, isVoiceConfigured, isVoiceEnabled } from "@/lib/env";
+import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig, isRuntimeVoiceConfigured } from "@/lib/twilio/runtime-config";
 import { logInfo, logWarn } from "@/lib/logging";
 import { getConversation } from "@/lib/messages/queries";
 import { phonesMatch, destinationRejection } from "@/lib/phone";
@@ -50,17 +51,18 @@ export function setCellularCallProviderForTests(provider: CellularCallProvider |
   providerOverride = provider;
 }
 
-function twilioRestClient() {
-  const env = getEnv();
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN) {
+async function twilioRestClient() {
+  const config = await getRuntimeTelecomConfig();
+  if (!config.accountSid || !config.authToken) {
     throw new Error("Twilio REST credentials are not configured.");
   }
-  return twilio(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN);
+  return twilio(config.accountSid, config.authToken);
 }
 
 const restProvider: CellularCallProvider = {
   async createOperatorLeg(input) {
-    const call = await twilioRestClient().calls.create({
+    const client = await twilioRestClient();
+    const call = await client.calls.create({
       timeLimit: getEnv().VOICE_MAX_DURATION_SECONDS,
       to: input.to,
       from: input.from,
@@ -73,10 +75,12 @@ const restProvider: CellularCallProvider = {
     return { sid: call.sid };
   },
   async completeCall(sid) {
-    await twilioRestClient().calls(sid).update({ status: "completed" });
+    const client = await twilioRestClient();
+    await client.calls(sid).update({ status: "completed" });
   },
   async createCustomerLeg(input) {
-    const call = await twilioRestClient().calls.create({
+    const client = await twilioRestClient();
+    const call = await client.calls.create({
       timeLimit: getEnv().VOICE_MAX_DURATION_SECONDS,
       to: input.to, from: input.from, twiml: input.twiml,
       statusCallback: input.statusCallback, statusCallbackMethod: "POST",
@@ -167,14 +171,15 @@ async function dialOperatorLeg(callId: string, callbackNumber: string, customerE
 
 export async function startCellularCall(command: StartCellularCallCommand): Promise<StartCellularCallResult> {
   const env = getEnv();
+  const config = await getRuntimeTelecomConfig();
   if (!uuidLike(command.clientCallId)) {
     return { ok: false, error: "Invalid client call id.", code: "BAD_CLIENT_CALL_ID", status: 400 };
   }
-  if (!isVoiceEnabled(env)) {
-    return { ok: false, error: "Voice calling is disabled.", code: "VOICE_DISABLED", status: 403 };
+  if (!config.voiceEnabled) {
+    return { ok: false, error: "Phone calling is turned off.", code: "VOICE_DISABLED", status: 403 };
   }
-  if (!isVoiceConfigured(env) || !env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN) {
-    return { ok: false, error: "Voice calling is not configured.", code: "VOICE_NOT_CONFIGURED", status: 503 };
+  if (!isRuntimeVoiceConfigured(config) || !config.accountSid || !config.authToken) {
+    return { ok: false, error: "Phone calling isn't finished setting up yet.", code: "VOICE_NOT_CONFIGURED", status: 503 };
   }
   let callbackNumber: string;
   try {

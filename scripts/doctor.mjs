@@ -96,10 +96,19 @@ if (len("BETTER_AUTH_SECRET") < 32) {
 } else {
   ok("Auth", "Better Auth secret set");
 }
-// Bootstrap + cron secrets
+// Bootstrap + cron + encryption secrets
 for (const name of ["OBP_INSTALL_TOKEN", "OBP_CRON_SECRET"]) {
   if (len(name) < 32) warn(name, "missing or short. Generate with: npm run env:generate");
   else ok(name, "set");
+}
+
+const credKey = (process.env.OBP_CREDENTIALS_KEY || process.env.CREDENTIALS_KEY || "").trim();
+if (!credKey) {
+  warn("OBP_CREDENTIALS_KEY", "not set. Needed for in-app encrypted Twilio setup (generate with: npm run env:generate).");
+} else if (!/^(?:v[1-9][0-9]*:)?[0-9a-fA-F]{64}$/.test(credKey)) {
+  fail("OBP_CREDENTIALS_KEY", "invalid format. Must be 64 random hex characters (or v<N>:<64-hex>).");
+} else {
+  ok("OBP_CREDENTIALS_KEY", "set (value hidden; back up separately from your database)");
 }
 
 // Push
@@ -109,11 +118,16 @@ if (present("NEXT_PUBLIC_VAPID_PUBLIC_KEY") && present("VAPID_PRIVATE_KEY")) {
   warn("Web push keys", "missing. Generate with: npm run vapid:generate (notifications stay off until then)");
 }
 
-// Twilio (presence only)
-const twilioCreds =
-  present("TWILIO_ACCOUNT_SID") && (present("TWILIO_AUTH_TOKEN") && (present("TWILIO_API_KEY_SID") && present("TWILIO_API_KEY_SECRET")));
-if (twilioCreds) ok("Twilio credentials", "set");
-else warn("Twilio credentials", "incomplete. Check account SID, webhook auth token and messaging API key pair");
+// Twilio (presence only; env-managed OR app-managed)
+const envTwilioCreds =
+  present("TWILIO_ACCOUNT_SID") && present("TWILIO_AUTH_TOKEN");
+if (envTwilioCreds) {
+  ok("Twilio credentials", "set in environment variables (env-managed mode)");
+} else if (credKey) {
+  ok("Twilio credentials", "ready for in-app encrypted Setup Wizard (app-managed mode)");
+} else {
+  warn("Twilio credentials", "not configured yet. Set OBP_CREDENTIALS_KEY for in-app setup, or add TWILIO_* env vars.");
+}
 
 if ((process.env.TWILIO_LIVE_SEND_ENABLED || "").trim().toLowerCase() === "true") {
   ok("Live sending", "enabled (outbound texts will be sent for real)");

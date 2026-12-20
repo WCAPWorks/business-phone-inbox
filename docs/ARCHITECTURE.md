@@ -23,7 +23,7 @@ Realistic fixed costs (before telecom usage): roughly US$0–15/mo for a tiny de
 - **App:** Next.js (App Router) + TypeScript. One deployable; no microservices.
 - **Data:** Postgres via Drizzle. Membership-checked workspace scoping on every query. SQL migrations in `db/migrations/` (idempotent, additive).
 - **Auth seam:** `getAppSession()` returns `{user:{id,email,name}}`. Self-managed Better Auth (passkeys + TOTP MFA) is the only auth provider. See AUTH.md.
-- **Telephony:** Twilio only. SMS behind `SmsProvider` (`lib/twilio/provider.ts`); voice TwiML/token builders in `lib/voice/` (outbound, inbound, cellular, preflight kept separate). The app **never** calls Twilio's IncomingPhoneNumber API and never changes a number's voice routing.
+- **Telephony:** Twilio only. SMS behind `SmsProvider` (`lib/twilio/provider.ts`); voice TwiML/token builders in `lib/voice/` (outbound, inbound, cellular, preflight kept separate). Runtime credentials follow `environment > app > unconfigured` precedence, with optional AES-256-GCM encrypted in-app storage keyed by `OBP_CREDENTIALS_KEY`. Safe IncomingPhoneNumber updates are isolated strictly to `lib/twilio/provisioning.ts` behind administrator confirmation, live re-read drift checks, external-routing conflict protection, and snapshot rollback. The app never purchases, releases, or ports numbers.
 - **Background work:** `lib/jobs/scheduled.ts` claims due rows with conditional updates; run `npm run worker` or cron `POST /api/cron/tick` with `OBP_CRON_SECRET`.
 - **Push:** Web Push (VAPID) generated per installation; payloads exclude message text and never cache authenticated content in the service worker.
 

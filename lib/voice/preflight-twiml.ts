@@ -1,5 +1,5 @@
 import twilio from "twilio";
-import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { webhookUrl } from "@/lib/twilio/validate";
 
 export function preflightPlaybackUrl() {
@@ -76,6 +76,6 @@ export function buildPreflightEndTwiml(reason: "silent" | "disabled"): string {
   return response.toString();
 }
 
-export function preflightExpectedAccountSid(): string | undefined {
-  return getEnv().TWILIO_ACCOUNT_SID;
+export async function preflightExpectedAccountSid(): Promise<string | undefined> {
+  return (await getRuntimeTelecomConfig()).accountSid ?? undefined;
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isValidCronSecret, processDueScheduledMessages } from "@/lib/jobs/scheduled";
+import { isValidCronSecret, processDueScheduledMessages, recordWorkerHeartbeat } from "@/lib/jobs/scheduled";
 import { noStoreJson } from "@/lib/security/origin";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,7 @@ async function handleTick(request: Request) {
     // Empty body is fine.
   }
   const result = await processDueScheduledMessages(limit);
+  await recordWorkerHeartbeat({ workerName: "cron-tick", processed: result.processed });
   return noStoreJson({ ok: true, ...result });
 }
 

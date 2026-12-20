@@ -4,7 +4,7 @@ import { resolveInboundBusinessByPhone } from "@/lib/business/access";
 import { upsertContactByPhone } from "@/lib/contacts/service";
 import { newId } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
-import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { logInfo, logWarn } from "@/lib/logging";
 import { readLimited } from "@/lib/media/validation";
 import { notifyVoicemail } from "@/lib/push/notify";
@@ -116,10 +116,10 @@ export async function markVoicemailListened(businessId: string, id: string, user
  * body after workspace authorization.
  */
 export async function fetchRecordingAudio(recordingSid: string): Promise<{ ok: boolean; body?: BodyInit | null; status: number }> {
-  const env = getEnv();
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN) return { ok: false, status: 503 };
-  const url = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(env.TWILIO_ACCOUNT_SID)}/Recordings/${encodeURIComponent(recordingSid)}.mp3`;
-  const credentials = Buffer.from(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`).toString("base64");
+  const config = await getRuntimeTelecomConfig();
+  if (!config.accountSid || !config.authToken) return { ok: false, status: 503 };
+  const url = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(config.accountSid)}/Recordings/${encodeURIComponent(recordingSid)}.mp3`;
+  const credentials = Buffer.from(`${config.accountSid}:${config.authToken}`).toString("base64");
   let response: Response;
   try {
     response = await fetch(url, {

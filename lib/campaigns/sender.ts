@@ -3,7 +3,8 @@ import { campaignRecipients, campaigns, conversations, messages } from "@/db/sch
 import { requireSmsPhone } from "@/lib/business/access";
 import { newId } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
-import { getEnv, isLiveCampaignSendEnabled, isLiveSendEnabled, isMockSendAllowed } from "@/lib/env";
+import { getEnv, isMockSendAllowed } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import {
   campaignError,
   computeManifestHash,
@@ -18,7 +19,7 @@ import { isSuppressed, suppressPhone } from "@/lib/campaigns/suppression";
 import { syncContactForConversation } from "@/lib/contacts/service";
 import { logInfo, logWarn } from "@/lib/logging";
 import { previewText } from "@/lib/time";
-import { getSmsProvider } from "@/lib/twilio/get-provider";
+import { getSmsProviderAsync } from "@/lib/twilio/get-provider";
 import { assertCampaignSendLimit, RateLimitError } from "@/lib/security/rate-limit";
 import { isOptOutError, mapTwilioStatus } from "@/lib/twilio/status";
 import { webhookUrl } from "@/lib/twilio/validate";
@@ -222,7 +223,6 @@ export async function sendOneRecipient(input: {
   // a persistent DB reservation (see assertCampaignSendLimit), so restarts
   // and concurrent workers cannot exceed the daily cap.
   const db = await getDb();
-  const env = getEnv();
   const row = input.recipient;
   if (!row.renderedBody || !row.renderedBodyHash || hashBody(row.renderedBody) !== row.renderedBodyHash) {
     throw campaignError("BODY_MISMATCH", "Frozen message body missing or altered. Approval is invalid.");
@@ -245,8 +245,8 @@ export async function sendOneRecipient(input: {
     }
     throw error;
   }
-  const provider = getSmsProvider();
-  const serviceSid = env.TWILIO_MESSAGING_SERVICE_SID || undefined;
+  const provider = await getSmsProviderAsync();
+  const serviceSid = (await getRuntimeTelecomConfig()).messagingServiceSid || undefined;
   const result = await provider.send({
     to: row.phoneE164,
     from: fromPhone.phoneE164,
@@ -324,8 +324,9 @@ export async function checkLiveGates(campaignId: string): Promise<LiveGate[]> {
     "At least one successful test send must occur after approval.",
   );
   push(!isCampaignExpired(campaign), "EXPIRY", "Offer must not be expired.");
-  push(isLiveSendEnabled(env) || isMockSendAllowed(env), "LIVE_SEND", "SMS provider must be available.");
-  push(isLiveCampaignSendEnabled(env), "CAMPAIGN_FLAG", "ALLOW_LIVE_SMS_CAMPAIGNS must be enabled.");
+  const runtimeConfig = await getRuntimeTelecomConfig();
+  push(runtimeConfig.liveSendEnabled || isMockSendAllowed(env), "LIVE_SEND", "Live texting must be turned on in Phone connection (or mock mode in dev/test).");
+  push(runtimeConfig.allowLiveSmsCampaigns, "CAMPAIGN_FLAG", "Live SMS campaigns must be enabled before sending a batch.");
   push(counts.review === 0 || true, "REVIEW_INFO", `${counts.review} recipients in manual review (never selected to send).`);
   return gates;
 }
@@ -440,7 +441,7 @@ export async function processBatch(input: {
   const swept = await sweepNewSuppressions(input.campaignId);
   const stale = await sweepStaleClaims(input.campaignId);
   if (stale > 0) logWarn("campaign.stale_claims", { campaignId: input.campaignId, stale });
-  const provider = getSmsProvider();
+  const provider = await getSmsProviderAsync();
   const result: BatchResult = {
     done: false,
     reason: null,
@@ -546,8 +547,9 @@ export async function resumeCampaign(input: {
   if (campaign.status !== "paused") throw campaignError("BAD_TRANSITION", "Only a paused campaign can resume.");
   if (isCampaignExpired(campaign)) throw campaignError("EXPIRED", "Campaign offer has expired.");
   const env = getEnv();
-  if (!isLiveCampaignSendEnabled(env)) throw campaignError("CAMPAIGN_FLAG", "ALLOW_LIVE_SMS_CAMPAIGNS must be enabled.", 403);
-  if (!isLiveSendEnabled(env) && !isMockSendAllowed(env)) {
+  const runtimeConfig = await getRuntimeTelecomConfig();
+  if (!runtimeConfig.allowLiveSmsCampaigns) throw campaignError("CAMPAIGN_FLAG", "Live SMS campaigns are turned off in Phone connection.", 403);
+  if (!runtimeConfig.liveSendEnabled && !isMockSendAllowed(env)) {
     throw campaignError("LIVE_SEND", "SMS provider must be available.", 403);
   }
   const db = await getDb();
@@ -610,7 +612,7 @@ export async function reconcileRecipient(input: { campaignId: string; recipientI
     .limit(1);
   if (!row) throw campaignError("NOT_FOUND", "Recipient not found.", 404);
   if (row.sendStatus !== "needs_reconciliation") return { resolved: false as const, reason: `Recipient is ${row.sendStatus}.` };
-  const provider = getSmsProvider();
+  const provider = await getSmsProviderAsync();
   if (row.twilioSid) {
     const message = await provider.fetchMessage(row.twilioSid);
     if (!message) return { resolved: false as const, reason: "Twilio has no record of this SID yet." };

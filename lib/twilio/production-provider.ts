@@ -1,8 +1,8 @@
 import twilio from "twilio";
 import { destinationRejection } from "@/lib/phone";
 import { VALIDITY_PERIOD_SECONDS } from "@/lib/constants";
-import { getEnv } from "@/lib/env";
 import { logError } from "@/lib/logging";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import type {
   ProviderListedMessage,
   ProviderSendInput,
@@ -10,14 +10,17 @@ import type {
   SmsProvider,
 } from "@/lib/twilio/provider";
 
-function getClient() {
-  const env = getEnv();
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_API_KEY_SID || !env.TWILIO_API_KEY_SECRET) {
-    throw new Error("Twilio API key credentials are not configured.");
+async function getClient() {
+  const config = await getRuntimeTelecomConfig();
+  if (config.accountSid && config.apiKeySid && config.apiKeySecret) {
+    return twilio(config.apiKeySid, config.apiKeySecret, {
+      accountSid: config.accountSid,
+    });
   }
-  return twilio(env.TWILIO_API_KEY_SID, env.TWILIO_API_KEY_SECRET, {
-    accountSid: env.TWILIO_ACCOUNT_SID,
-  });
+  if (config.accountSid && config.authToken) {
+    return twilio(config.accountSid, config.authToken);
+  }
+  throw new Error("Twilio credentials are not configured.");
 }
 
 function isAmbiguousError(error: unknown): boolean {
@@ -49,7 +52,7 @@ export class TwilioSmsProvider implements SmsProvider {
     const reason = destinationRejection(input.to);
     if (reason) return { kind: "rejected", errorCode: "DESTINATION_NOT_ALLOWED", errorMessage: reason };
     try {
-      const client = getClient();
+      const client = await getClient();
       const message = await client.messages.create({
         to: input.to,
         ...(input.messagingServiceSid ? { messagingServiceSid: input.messagingServiceSid } : { from: input.from }),
@@ -81,7 +84,7 @@ export class TwilioSmsProvider implements SmsProvider {
   }
 
   async findRecentMessages(input: { to: string; from: string; since: Date; until: Date }) {
-    const client = getClient();
+    const client = await getClient();
     const page = await client.messages.list({
       to: input.to,
       from: input.from,
@@ -94,7 +97,7 @@ export class TwilioSmsProvider implements SmsProvider {
 
   async fetchMessage(sid: string): Promise<ProviderListedMessage | null> {
     try {
-      const client = getClient();
+      const client = await getClient();
       const message = await client.messages(sid).fetch();
       return toListed(message);
     } catch {

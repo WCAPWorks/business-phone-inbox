@@ -1,6 +1,6 @@
 # Privacy
 
-Business Phone Inbox v1.1.1 • Effective 18 December 2026
+Business Phone Inbox v1.2.0 • Effective 20 December 2026
 
 WCAP Works Inc. publishes Business Phone Inbox. The organization that runs your installation manages your account and communications. The software does not send your conversations or setup records to us.
 
@@ -16,7 +16,7 @@ GitHub handles downloads, contributions and reports. We can see information you 
 
 ## When you use the app
 
-The app uses cookies and browser storage to keep you signed in and remember settings. Your organization’s database stores account details, team access, contacts, messages, attachments, call records and campaign activity. During first setup it also stores the administrator’s account ID, the time and the version of the notice they acknowledged.
+The app uses cookies and browser storage to keep you signed in and remember settings. Your organization’s database stores account details, team access, contacts, messages, attachments, call records and campaign activity. If you connect Twilio using the in-app Setup Wizard, your Twilio credentials are encrypted inside your own database using a separate server key (`OBP_CREDENTIALS_KEY`) held outside the database. During first setup it also stores the administrator’s account ID, the time and the version of the notice they acknowledged.
 
 Your hosting provider may process this information and keep logs and backups. Twilio and phone carriers handle numbers, calls, messages, attachments and delivery details. Twilio may also store voicemail recordings and information about call quality.
 

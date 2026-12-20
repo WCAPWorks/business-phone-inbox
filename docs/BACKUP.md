@@ -2,7 +2,7 @@
 
 ## What to back up
 
-PostgreSQL contains application data including workspaces, memberships, conversations, messages, attachments (stored in the database), calls, campaigns, voicemail details, push subscriptions, and settings. Protect deployment secrets, environment configuration and provider settings separately. Twilio holds voicemail audio. Database dumps contain metadata and cannot restore those recordings.
+PostgreSQL contains application data including workspaces, memberships, conversations, messages, attachments (stored in the database), calls, campaigns, voicemail details, push subscriptions, settings, and (if configured in the app) encrypted Twilio credentials. Protect deployment secrets, especially `OBP_CREDENTIALS_KEY`, separately from database dumps: without that exact key, encrypted credentials cannot be decrypted after a restore. Environment configuration and provider settings should also be backed up separately. Twilio holds voicemail audio. Database dumps contain metadata and cannot restore those recordings.
 
 ## Database backup (Postgres)
 
@@ -27,7 +27,7 @@ Settings → Usage & exports (owners/admins) downloads contacts, messages, or ca
 
 1. Back up the old database and prepare an empty target.
 2. Restore the dump into the empty target, then run `npm run db:migrate` against that target.
-3. Rotate secrets that changed hosts (install token is spent by then; rotate Twilio keys/VAPID if they were ever shared). Update `APP_ORIGIN`/`TWILIO_WEBHOOK_BASE_URL` and Twilio webhooks to the new origin. Re-point the number's messaging webhook; voice webhooks only if you intentionally use `in_app` mode.
+3. Preserve `OBP_CREDENTIALS_KEY` (and `OBP_CREDENTIALS_PREVIOUS_KEYS` if mid-rotation) on both the app and worker so encrypted credentials remain readable; see [docs/CONFIGURATION.md](CONFIGURATION.md) for key rotation. Rotate secrets that changed hosts (install token is spent by then; rotate Twilio keys/VAPID if they were ever shared). Update `APP_ORIGIN`/`TWILIO_WEBHOOK_BASE_URL` and Twilio webhooks to the new origin. Re-point the number's messaging webhook; voice webhooks only if you intentionally use `in_app` mode.
 4. Re-enable push on devices (subscriptions are endpoint-bound; users may need to re-allow notifications).
 
 ## Retention & deletion

@@ -1,19 +1,8 @@
-"use client";
-
-import { usePathname } from "next/navigation";
-
 /**
- * Workspace content frame: desktop rail offset plus a subtle view-enter
- * transition keyed by route. Mobile heights shrink by the tab-bar height
- * via the `.workspace-main` rules in globals.css.
+ * Workspace content frame: desktop rail offset matches WorkspaceRail's 96px width.
+ * Keeps the route tree mounted stably across navigation without forcing a full
+ * unmount/remount or replaying entrance animations on every conversation click.
  */
 export function WorkspaceMain({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname() ?? "";
-  return (
-    <div className="workspace-main lg:pl-[88px]">
-      <div key={pathname} className="view-enter">
-        {children}
-      </div>
-    </div>
-  );
+  return <div className="workspace-main lg:pl-[96px]">{children}</div>;
 }

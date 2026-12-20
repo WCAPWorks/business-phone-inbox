@@ -16,4 +16,5 @@ export const MIGRATION_FILES = [
   "0015_business_accent.sql",
   "0016_contacts_from_conversations.sql",
   "0017_operator_notice.sql",
+  "0018_telecom_onboarding.sql",
 ] as const;

@@ -2,6 +2,7 @@ import twilio from "twilio";
 import { BusinessError } from "@/lib/business/access";
 import { getWorkspaceSettings } from "@/lib/business/settings";
 import { getEnv, isVoiceEnabled } from "@/lib/env";
+import { getRuntimeTelecomConfig, canRuntimeMintInboundVoiceToken } from "@/lib/twilio/runtime-config";
 import { voiceIdentityForUser } from "@/lib/voice/token";
 
 /**
@@ -42,20 +43,21 @@ export async function mintInboundVoiceToken(input: {
   businessId: string;
 }): Promise<{ token: string; expiresAt: string; incomingEnabled: boolean }> {
   const env = getEnv();
+  const config = await getRuntimeTelecomConfig();
   const settings = await getWorkspaceSettings(input.businessId);
   if (settings.voiceMode !== "in_app") {
-    throw new BusinessError(403, "VOICE_INBOUND_DISABLED", "Incoming browser calls are not enabled for this business.");
+    throw new BusinessError(403, "VOICE_INBOUND_DISABLED", "Incoming browser calls are turned off for this business.");
   }
-  if (!isVoiceEnabled(env)) {
-    throw new BusinessError(403, "VOICE_DISABLED", "Voice calling is disabled.");
+  if (!config.voiceEnabled) {
+    throw new BusinessError(403, "VOICE_DISABLED", "Phone calling is turned off.");
   }
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_VOICE_API_KEY_SID || !env.TWILIO_VOICE_API_KEY_SECRET) {
-    throw new BusinessError(503, "VOICE_NOT_CONFIGURED", "Voice calling is not configured.");
+  if (!canRuntimeMintInboundVoiceToken(settings.voiceMode, config)) {
+    throw new BusinessError(503, "VOICE_NOT_CONFIGURED", "Phone calling isn't finished setting up yet.");
   }
   const token = buildInboundAccessToken({
-    accountSid: env.TWILIO_ACCOUNT_SID,
-    apiKeySid: env.TWILIO_VOICE_API_KEY_SID,
-    apiKeySecret: env.TWILIO_VOICE_API_KEY_SECRET,
+    accountSid: config.accountSid!,
+    apiKeySid: config.voiceApiKeySid!,
+    apiKeySecret: config.voiceApiKeySecret!,
     identity: voiceIdentityForUser(input.user.id),
     ttlSeconds: env.TWILIO_VOICE_TOKEN_TTL_SECONDS,
   });

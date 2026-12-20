@@ -32,33 +32,36 @@ function stripLineComments(source: string) {
 }
 
 describe("voice boundary guards", () => {
-  it("never writes through the IncomingPhoneNumber API", () => {
-    // Read-only inspection (list/fetch) powers the onboarding checklist in
-    // lib/twilio/connection.ts. Writes are the danger: create/update/remove
-    // on phone-number resources could reroute a number. Those stay banned
-    // everywhere, with no exceptions.
-    const offenders: string[] = [];
+  it("never purchases or removes numbers, and restricts updates to lib/twilio/provisioning.ts", () => {
+    // Read-only inspection (list/fetch) powers diagnostics.
+    // Buying/creating/releasing/removing phone numbers stays banned everywhere
+    // with zero exceptions. Updating an existing number's webhooks is strictly
+    // isolated to the plan-confirmed, snapshot-backed provisioning module.
+    const hardBanned: string[] = [];
+    const unexpectedWriters: string[] = [];
     for (const dir of ["lib", "app/api"]) {
       for (const file of sourceFiles(join(process.cwd(), dir))) {
         const source = readFileSync(file, "utf8");
         if (
-          /incomingPhoneNumbers\s*\([^)]*\)\s*\.\s*(update|create|remove)\s*\(/i.test(source) ||
-          /incomingPhoneNumbers\s*\.\s*(create|update|remove)\s*\(/i.test(source)
-        ) offenders.push(file);
+          /incomingPhoneNumbers\s*\([^)]*\)\s*\.\s*(create|remove)\s*\(/i.test(source) ||
+          /incomingPhoneNumbers\s*\.\s*(create|remove)\s*\(/i.test(source)
+        ) hardBanned.push(file);
+        if (
+          !file.endsWith(join("twilio", "provisioning.ts")) &&
+          (/incomingPhoneNumbers\s*\([^)]*\)\s*\.\s*update\s*\(/i.test(source) ||
+            /incomingPhoneNumbers\s*\.\s*update\s*\(/i.test(source))
+        ) unexpectedWriters.push(file);
       }
     }
-    expect(offenders).toEqual([]);
+    expect(hardBanned).toEqual([]);
+    expect(unexpectedWriters).toEqual([]);
   });
 
-  it("never changes inbound phone-number Voice configuration anywhere", () => {
-    // A number's inbound Voice handling may belong to an external
-    // receptionist managed only in Twilio Console. No code path, browser,
-    // cellular, or otherwise, may update phone-number resources or set
-    // Voice URLs/methods. Enabling in-app inbound is a manual Console step
-    // by the operator, never an API call from this app.
+  it("never changes inbound phone-number Voice configuration outside lib/twilio/provisioning.ts", () => {
     const offenders: string[] = [];
     for (const dir of ["lib", "app", "hooks", "components"]) {
       for (const file of sourceFiles(join(process.cwd(), dir))) {
+        if (file.endsWith(join("twilio", "provisioning.ts"))) continue;
         const code = stripLineComments(readFileSync(file, "utf8"));
         if (
           /incomingPhoneNumbers\s*\([^)]*\)\s*\.\s*(update|create|remove)\s*\(/i.test(code) ||

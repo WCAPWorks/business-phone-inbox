@@ -13,6 +13,7 @@ import { SoftwareUpdates } from "@/components/settings/software-updates";
 import { APP_VERSION } from "@/lib/constants";
 import { WorkspaceSwitcher } from "@/components/workspace/switcher";
 import { enablePush, preparePushLogout, pushHealth, reconcilePush } from "@/lib/client/push";
+import { clearWorkspaceCache } from "@/lib/client/workspace-cache";
 import { workspacePath } from "@/lib/business/paths";
 import {
   DEFAULT_CALL_MODE,
@@ -124,14 +125,12 @@ export function SettingsView({
           </div>
           <Row label="Business number" value={businessPhone ?? "Not configured"} last />
         </section>
-        <p className="px-4 py-2 text-sm text-muted">Business Phone Inbox v1.1.1 · <a className="underline underline-offset-2" href="/legal.html" target="_blank" rel="noopener">Legal &amp; About</a></p>
 
         <SectionHeader>Notifications</SectionHeader>
         <section className="overflow-hidden rounded-[18px] bg-surface">
           <Row label="Notifications" value={notificationValue} accent={health === "operational" ? "text-success" : undefined} />
           <Row label="Home Screen" value={installed ? "Installed" : "Safari"} last />
         </section>
-        <p className="px-4 py-2 text-sm text-muted">Business Phone Inbox v1.1.1 · <a className="underline underline-offset-2" href="/legal.html" target="_blank" rel="noopener">Legal &amp; About</a></p>
         {!installed ? (
           <p className="mt-2 px-4 text-[13px] leading-snug text-muted">
             iPhone notifications need the installed app: Share, then Add to Home Screen, then open it from the Home Screen.
@@ -204,7 +203,6 @@ export function SettingsView({
             <ChevronRight className="h-5 w-5 shrink-0 text-faint" aria-hidden />
           </Link>
         </section>
-        <p className="px-4 py-2 text-sm text-muted">Business Phone Inbox v1.1.1 · <a className="underline underline-offset-2" href="/legal.html" target="_blank" rel="noopener">Legal &amp; About</a></p>
         {voiceEnabled ? <PreflightPanel /> : null}
 
         {authProvider === "better-auth" ? <SecuritySettings /> : null}
@@ -240,11 +238,12 @@ export function SettingsView({
             <ChevronRight className="h-5 w-5 shrink-0 text-faint" aria-hidden />
           </Link>
         </section>
-        <p className="px-4 py-2 text-sm text-muted">Business Phone Inbox v1.1.1 · <a className="underline underline-offset-2" href="/legal.html" target="_blank" rel="noopener">Legal &amp; About</a></p>
+        <p className="px-4 py-2 text-xs text-muted">Business Phone Inbox v{APP_VERSION} · <a className="underline underline-offset-2" href="/legal.html" target="_blank" rel="noopener">Legal &amp; About</a></p>
 
         <form action={async () => {
           // The server also removes the device via its HttpOnly cookie.
           try { await preparePushLogout(); } catch { /* server-side cleanup remains authoritative */ }
+          clearWorkspaceCache();
           await signOutAction();
         }} className="mt-6">
           {confirmingSignOut ? (

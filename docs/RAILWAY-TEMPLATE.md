@@ -22,10 +22,10 @@ and generate the secrets the app needs. Connect your own Twilio account using th
 | `worker` service | Same image, starts with `npm run worker` for due scheduled messages |
 | Database migrations | `npm run db:migrate` runs as a **pre-deploy** command: if a migration fails, the deploy stops instead of starting a broken app |
 | `APP_ORIGIN`, `BETTER_AUTH_URL`, `TWILIO_WEBHOOK_BASE_URL` | Derived from the app's generated Railway domain (`RAILWAY_PUBLIC_DOMAIN`), no manual address typing; set all three to your own domain if you attach one |
-| `BETTER_AUTH_SECRET`, `OBP_CRON_SECRET` | Generated once per project (`secret(64)`). |
+| `BETTER_AUTH_SECRET`, `OBP_CRON_SECRET`, `OBP_CREDENTIALS_KEY` | Generated once per project (`secret(64)`). `OBP_CREDENTIALS_KEY` encrypts Twilio credentials saved inside the app and is shared with `worker` via service reference. |
 | `OBP_INSTALL_TOKEN` | Generated separately and readable by authorized project members so an administrator can claim the installation once. Restrict access to Railway project variables. |
 | Web Push keys (`VAPID_*`) | Omitted by default: Railway cannot generate a matched key pair. Notifications stay off until the owner pastes a generated pair (see INSTALLATION.md §2b). Everything else works without them |
-| Live sending switches | `TWILIO_LIVE_SEND_ENABLED=false`, `ALLOW_LIVE_SMS_CAMPAIGNS=false`, texting and campaigns stay off until the owner turns them on in service variables |
+| Live sending switches | Omitted by default so database defaults stay `false` until you turn them on in the in-app Setup Wizard or Settings; setting `TWILIO_LIVE_SEND_ENABLED` or `ALLOW_LIVE_SMS_CAMPAIGNS` in service variables overrides the in-app setting. |
 
 Backups: Railway point-in-time recovery and volume snapshots depend on the
 plan you choose. The template does not silently include a backup plan; see
@@ -68,4 +68,4 @@ anything by itself.
 
 The app alone uses the optional railway.app.json settings. Keep its HTTP health check and migrations off the worker. Verify the effective commands on both services.
 
-Before scheduling, set the same app HTTPS origin, webhook base, Twilio messaging keys, send switch and destination and rate policies on the worker as on the app. Use service references for shared values. The worker also needs its own production auth secret for validation. Campaign batches run through authorized app requests. See [installation](INSTALLATION.md).
+Before scheduling, verify the `worker` shares the app's `OBP_CREDENTIALS_KEY`, HTTPS origin, webhook base, and any environment-managed Twilio settings or override policies (the template wires these with `${{app.*}}` references). Campaign batches run through authorized app requests. See [installation](INSTALLATION.md) and [configuration](CONFIGURATION.md).

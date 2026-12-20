@@ -6,16 +6,23 @@ export function useKeyboardOffset() {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const update = () => {
+    let raf: number | null = null;
+    const apply = () => {
+      raf = null;
       const offset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       document.documentElement.style.setProperty("--keyboard-offset", `${offset}px`);
     };
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
+    const schedule = () => {
+      if (raf !== null) return;
+      raf = window.requestAnimationFrame(apply);
+    };
+    apply();
+    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("scroll", schedule);
     return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
+      if (raf !== null) window.cancelAnimationFrame(raf);
+      viewport.removeEventListener("resize", schedule);
+      viewport.removeEventListener("scroll", schedule);
       document.documentElement.style.setProperty("--keyboard-offset", "0px");
     };
   }, []);

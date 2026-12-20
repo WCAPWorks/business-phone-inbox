@@ -1,7 +1,7 @@
 /* Business Phone Inbox service worker.
  * Caches only the static app shell. Never caches /api, HTML, or message data.
  */
-const SHELL = "obp-shell-v3";
+const SHELL = "obp-shell-v4";
 const PRECACHE = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",

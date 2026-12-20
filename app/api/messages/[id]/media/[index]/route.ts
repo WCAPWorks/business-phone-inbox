@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { attachments, messages } from "@/db/schema";
 import { withBusinessJson } from "@/lib/api/guard";
 import { getDb } from "@/lib/db";
-import { getEnv } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { imageResponse } from "@/lib/media/server";
 import { imageType, readLimited } from "@/lib/media/validation";
 import { noStoreJson } from "@/lib/security/origin";
@@ -53,9 +53,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       return imageResponse(Buffer.from(row.data, "base64"), row.contentType);
     }
     if (!/^(SM|MM)[a-f0-9]{32}$/i.test(message.twilioSid ?? "")) return noStoreJson({ error: "Image unavailable." }, 404);
-    const env = getEnv();
-    const base = `https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages/${message.twilioSid}/Media`;
-    const auth = `Basic ${Buffer.from(`${env.TWILIO_API_KEY_SID}:${env.TWILIO_API_KEY_SECRET}`).toString("base64")}`;
+    const config = await getRuntimeTelecomConfig();
+    if (!config.accountSid || (!config.apiKeySid && !config.authToken)) {
+      return noStoreJson({ error: "Twilio media access is not configured." }, 503);
+    }
+    const base = `https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages/${message.twilioSid}/Media`;
+    const authUser = config.apiKeySid && config.apiKeySecret ? config.apiKeySid : config.accountSid;
+    const authPass = config.apiKeySid && config.apiKeySecret ? config.apiKeySecret : config.authToken!;
+    const auth = `Basic ${Buffer.from(`${authUser}:${authPass}`).toString("base64")}`;
     let listing: Response;
     try {
       // The JSON listing must come from api.twilio.com directly; unlike media

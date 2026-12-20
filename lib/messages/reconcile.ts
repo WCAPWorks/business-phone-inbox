@@ -4,7 +4,7 @@ import { getPrimaryBusinessPhone } from "@/lib/business/access";
 import { sha256Hex } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
 import { logInfo } from "@/lib/logging";
-import { getSmsProvider } from "@/lib/twilio/get-provider";
+import { getSmsProviderAsync } from "@/lib/twilio/get-provider";
 
 export async function reconcileUnknownSend(sendRequestId: string, businessId: string) {
   const db = await getDb();
@@ -17,7 +17,7 @@ export async function reconcileUnknownSend(sendRequestId: string, businessId: st
   if (row.state !== "unknown") {
     return { ok: true as const, state: row.state, twilioSid: row.twilioSid, matched: Boolean(row.twilioSid) };
   }
-  const provider = getSmsProvider();
+  const provider = await getSmsProviderAsync();
   const attempted = row.providerAttemptedAt ?? row.createdAt;
   const since = new Date(attempted.getTime() - 2 * 60_000);
   const until = new Date(attempted.getTime() + 10 * 60_000);

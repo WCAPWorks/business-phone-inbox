@@ -3,15 +3,14 @@ import { defineRailway, github, postgres, project, service } from "railway/iac";
 /**
  * Business Phone Inbox: Railway project definition (Infrastructure as Code).
  *
- * This is the AUTHOR's source for creating the project that becomes the
- * customer-facing Railway template. It is evaluated by the Railway CLI
- * (`railway config plan` / `railway config apply`), never during customer
- * deploys. After applying once, convert the project to a template in the
- * Railway dashboard (Project Settings -> Generate Template from Project)
- * and publish/share its URL. See docs/RAILWAY-TEMPLATE.md.
+ * Provisions app, private Postgres, and background worker with generated
+ * persistent secrets. Ordinary Twilio setup now happens securely inside the
+ * app's Setup Wizard using encrypted storage (OBP_CREDENTIALS_KEY), so new
+ * users do not need to edit Twilio environment variables manually.
  *
- * Secrets marked with a generator are created once per environment and
- * kept on later applies, so redeploys never rotate them.
+ * Secrets marked with a generator are created once per environment and kept
+ * across redeploys. Worker references shared app variables so app and worker
+ * never diverge.
  */
 export default defineRailway(() => {
   const db = postgres("postgres");
@@ -35,19 +34,21 @@ export default defineRailway(() => {
       TWILIO_WEBHOOK_BASE_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}",
       BETTER_AUTH_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}",
       NEXT_PUBLIC_AUTH_PROVIDER: "better-auth",
-      // Generated once, then stable across redeploys (sealed = write-only).
+      // Generated once, sealed (write-only), persistent across redeploys.
       BETTER_AUTH_SECRET: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
-      // The owner must be able to read this once to claim /setup.
+      // Dedicated 256-bit AES-GCM key encrypting app-managed Twilio credentials.
+      // Shared with the worker below. Back up securely outside the database!
+      OBP_CREDENTIALS_KEY: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
+      // Readable once by project administrators to claim /setup.
       OBP_INSTALL_TOKEN: { generator: '${{secret(64, "abcdef0123456789")}}' },
       OBP_CRON_SECRET: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
-      // Web Push keys must be a matched EC keypair; Railway generators
-      // cannot mint one. Left optional: push stays off until the operator
-      // adds a generated pair (see docs/RAILWAY-TEMPLATE.md).
+      // Optional Web Push (matched EC keypair; push stays off until added).
       VAPID_PRIVATE_KEY: "",
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: "",
       VAPID_SUBJECT: "mailto:you@yourbusiness.com",
-      TWILIO_LIVE_SEND_ENABLED: "false",
-      ALLOW_LIVE_SMS_CAMPAIGNS: "false",
+      // NOTE: TWILIO_LIVE_SEND_ENABLED / TWILIO_VOICE_ENABLED / ALLOW_LIVE_SMS_CAMPAIGNS
+      // are intentionally omitted from template defaults so in-app Setup controls them
+      // safely (DB defaults to false until explicitly enabled by an administrator).
     },
   });
 
@@ -63,11 +64,11 @@ export default defineRailway(() => {
       OBP_ENVIRONMENT: "production",
       DATABASE_URL: db.env.DATABASE_URL,
       OBP_DB_DRIVER: "pg",
-      APP_ORIGIN: app.env.APP_ORIGIN,
-      TWILIO_WEBHOOK_BASE_URL: app.env.TWILIO_WEBHOOK_BASE_URL,
-      TWILIO_LIVE_SEND_ENABLED: "false",
-      // Production env validation requires this in the worker too.
-      BETTER_AUTH_SECRET: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
+      // Shared references keep app and worker perfectly aligned.
+      APP_ORIGIN: "${{app.APP_ORIGIN}}",
+      TWILIO_WEBHOOK_BASE_URL: "${{app.TWILIO_WEBHOOK_BASE_URL}}",
+      BETTER_AUTH_SECRET: "${{app.BETTER_AUTH_SECRET}}",
+      OBP_CREDENTIALS_KEY: "${{app.OBP_CREDENTIALS_KEY}}",
     },
   });
 

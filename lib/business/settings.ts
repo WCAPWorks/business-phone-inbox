@@ -35,6 +35,7 @@ export async function getWorkspaceSettings(businessId: string) {
     afterHoursBehavior: row.afterHoursBehavior,
     voicemailGreetingUrl: row.voicemailGreetingUrl,
     accentColor: row.accentColor ?? DEFAULT_ACCENT_COLOR,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

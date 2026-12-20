@@ -21,6 +21,7 @@ import { useVisibilityPoll } from "@/hooks/use-visibility-poll";
 import { useVoiceCall } from "@/hooks/use-voice-call";
 import { WorkspaceSwitcher } from "@/components/workspace/switcher";
 import { applyGlobalBadge } from "@/lib/client/push";
+import { ensureWorkspaceCacheScope } from "@/lib/client/workspace-cache";
 import { api } from "@/lib/client/api";
 import { withBusiness, workspacePath } from "@/lib/business/paths";
 import { formatPhoneDisplay } from "@/lib/phone";
@@ -43,6 +44,7 @@ export function InboxView({
   embedded = false,
   activeConversationId = null,
   canDelete = false,
+  setupBanner = null,
 }: {
   businessSlug: string;
   businessName: string;
@@ -58,6 +60,8 @@ export function InboxView({
   activeConversationId?: string | null;
   /** Hard deletes are owner/admin-only (server-enforced). */
   canDelete?: boolean;
+  /** Optional calm admin banner when Twilio setup is paused or unconfigured. */
+  setupBanner?: React.ReactNode;
 }) {
   const [items, setItems] = useState(initialItems);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
@@ -125,11 +129,15 @@ export function InboxView({
       });
     } catch {
       if (signal.aborted) return;
-      setError("Could not refresh messages.");
+      setError("Couldn't refresh messages. Check your connection.");
     }
   }, `${businessSlug}:${query}:${filter}`);
 
-  useVisibilityPoll(refresh);
+  useEffect(() => {
+    ensureWorkspaceCacheScope(businessSlug);
+  }, [businessSlug]);
+
+  useVisibilityPoll(refresh, undefined, { immediate: false });
   usePushRefresh(() => void refresh());
 
   async function loadMore() {
@@ -359,6 +367,7 @@ export function InboxView({
       </header>
 
       <div className="mt-1">
+        {setupBanner}
         <InstallBanner />
       </div>
 

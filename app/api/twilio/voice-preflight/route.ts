@@ -1,12 +1,12 @@
 import { logWarn } from "@/lib/logging";
 import { assertWebhookRateLimit, RateLimitError } from "@/lib/security/rate-limit";
 import {
-  assertExpectedAccount,
+  assertExpectedAccountAsync,
   parseFormParams,
-  validateTwilioSignature,
+  validateTwilioSignatureAsync,
   webhookUrl,
 } from "@/lib/twilio/validate";
-import { isVoiceEnabled } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { buildPreflightEndTwiml, buildPreflightEntryTwiml } from "@/lib/voice/preflight-twiml";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     throw error;
   }
   const signature = request.headers.get("x-twilio-signature");
-  const valid = validateTwilioSignature({
+  const valid = await validateTwilioSignatureAsync({
     signature,
     url: webhookUrl("/api/twilio/voice-preflight"),
     params,
@@ -46,11 +46,12 @@ export async function POST(request: Request) {
     return new Response("Forbidden", { status: 403 });
   }
   try {
-    assertExpectedAccount(params);
+    await assertExpectedAccountAsync(params);
   } catch {
     return new Response("Forbidden", { status: 403 });
   }
-  if (!isVoiceEnabled()) {
+  const config = await getRuntimeTelecomConfig();
+  if (!config.voiceEnabled) {
     logWarn("voice.preflight.disabled", {});
     return twiml(buildPreflightEndTwiml("disabled"));
   }

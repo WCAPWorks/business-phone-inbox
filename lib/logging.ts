@@ -14,13 +14,27 @@ const REDACT_KEYS = new Set([
   "password",
   "authToken",
   "twilioAuthToken",
+  "apiKeySecret",
+  "voiceApiKeySecret",
+  "encryptedAuthToken",
+  "encryptedApiKeySecret",
+  "encryptedVoiceApiKeySecret",
+  "credentialsKey",
+  "accountSid",
   "databaseUrl",
 ]);
 
 function redactValue(key: string, value: unknown): unknown {
   if (value == null) return value;
   const lower = key.toLowerCase();
-  if (REDACT_KEYS.has(key) || REDACT_KEYS.has(lower) || lower.includes("token") || lower.includes("secret") || lower.includes("password")) {
+  if (
+    REDACT_KEYS.has(key) ||
+    REDACT_KEYS.has(lower) ||
+    lower.includes("token") ||
+    lower.includes("secret") ||
+    lower.includes("password") ||
+    lower.includes("credentialskey")
+  ) {
     return "[redacted]";
   }
   if (lower.includes("phone") || lower === "from" || lower === "to") {

@@ -8,6 +8,28 @@ back up your data before upgrading. See
 [docs/RELEASING.md](docs/RELEASING.md) for how releases are made and how
 installations update.
 
+## [1.2.0] — 2026-12-20
+
+### Added
+
+- **Guided onboarding wizard** (`/w/[slug]/onboarding`): 5-step administrator setup flow for connecting Twilio, discovering existing phone numbers, choosing messaging/voice capabilities, reviewing a configuration plan, and running diagnostics—with pause/resume/skip support, explicit confirmation before provider changes, and no automatic number purchases.
+- **Encrypted in-app credential storage** (migration `0018_telecom_onboarding.sql`): stores optional runtime-managed Twilio credentials encrypted with AES-256-GCM using a dedicated external `OBP_CREDENTIALS_KEY`, key versioning, rotation support (`npm run credentials:rotate`), fail-closed startup/runtime checks, masked summaries, and 15-minute administrator re-authentication. Existing environment-managed installations remain operational with `environment > app > unconfigured` precedence.
+- **Safe automatic Twilio provisioning**: read-only phone number discovery with pagination and cross-workspace conflict checks, dry-run configuration plan review with live re-read drift detection (`STALE_PLAN`), idempotent TwiML App/API key handling, partial-failure reporting, external receptionist preservation, and safe snapshot rollback that skips fields modified externally.
+- **Connection Diagnostics Centre** in Settings: 10-check status dashboard distinguishing live vs cached checks and configuration validity from end-to-end delivery, sanitized shareable diagnostic reports, `$0` synthetic webhook and voice config checks, and charge-disclosed opt-in test SMS respecting all destination and opt-out controls.
+- **Plain-English error system**: shared error translator (`lib/errors/plain-english.ts`) and accessible `ErrorNotice` component explain Twilio codes, HTTP statuses, and app errors for non-technical business owners while tucking sanitized technical details inside a collapsible disclosure.
+- **Documentation & deployment helpers**: added `docs/BEGINNER-GUIDE.md`, `docs/CONFIGURATION.md`, and `docs/ENGINEERING-V1.2.md`; updated `.railway/railway.ts`, `docker-compose.yml`, `.env.example`, `scripts/generate-env.mjs`, and `scripts/doctor.mjs` to generate and verify `OBP_CREDENTIALS_KEY` and share configuration between app and worker.
+
+### Fixed / refined
+
+- **Workspace accent colour synchronization**: fixed root CSS variable cascade across `:root` and `[data-workspace-shell]` in light/dark themes, prevented preview clearing on swatch selection, added `updatedAt` sequence reconciliation against stale responses, cross-tab `BroadcastChannel` sync, visibility-aware polling sync, and workspace switch isolation.
+- **Performance & interaction polish**: removed `key={pathname}` layout remounting in `WorkspaceMain` (and aligned `lg:pl-[96px]`), parallelized inbox/thread server queries, introduced workspace-scoped client caching cleared on switch/logout, added zero-flash optimistic message sending, scroll-anchored "Load earlier messages", debounced composer drafts, rAF-throttled scroll/viewport handlers, fixed `BottomSheet` re-open behavior with swipe-down dismiss, delayed loading skeleton (`loading.tsx`), and bumped service worker shell to `obp-shell-v4`.
+- **Job safety**: `scheduled_messages` pins `account_sid` (migration `0018`) and refuses to send if the configured Twilio account changes (`ACCOUNT_CHANGED`). Added `worker_heartbeats` tracking.
+- **Settings cleanup**: consolidated duplicate version footer lines to use `APP_VERSION` consistently and cleared workspace cache on sign-out.
+
+### Upgrade notes
+
+Migration `0018_telecom_onboarding.sql` is purely additive and backward-compatible. Existing installations do not need to repeat onboarding and continue using existing environment variables without changes. To use in-app Twilio credential management, set the same `OBP_CREDENTIALS_KEY` (32+ bytes, e.g. generated via `npm run env:generate`) on both the app and worker before saving credentials.
+
 ## [1.1.2] — 2026-12-18
 
 - Gate inbound browser-voice token polling so `/api/voice/inbound-token` is only requested when Twilio Voice credentials (`TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID`) are configured, eliminating console 403 noise on unconfigured workspaces.

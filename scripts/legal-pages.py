@@ -41,7 +41,7 @@ def render(key, local=False):
         return f'<a href="{href}">{label}</a>'
     for line in text.splitlines():
         if not line.strip() or line.startswith('# '): continue
-        if line.startswith('Business Phone Inbox v1.1.1 • Effective'):
+        if line.startswith('Business Phone Inbox v1.2.0 • Effective') or line.startswith('Business Phone Inbox v1.1.1 • Effective'):
             if 'Notice ' not in line: continue
             line = 'Notice ' + line.split('Notice ')[1]
         line=escape(line)
@@ -77,7 +77,7 @@ def page(key,local=False):
     (target/filename).write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">{canonical}<link rel="icon" href="{icon}"><title>{name} | Business Phone Inbox</title><style>{style}</style>
 <body id="top"><header><a href="{home}"><img width="30" height="30" alt="" src="{icon}">Business Phone Inbox</a><a href="{centre}">Legal &amp; About</a></header>
-<main><small>v1.1.2 · Effective 18 December 2026</small><h1>{name}</h1>{content}</main>
+<main><small>v1.2.0 · Effective 20 December 2026</small><h1>{name}</h1>{content}</main>
 <footer>WCAP Works Inc.<a href="{centre}">All policies</a><a href="{home}">Home</a></footer></body></html>""")
 page(None,True)
 page(None)

@@ -126,7 +126,12 @@ export async function claimInstallation(input: ClaimInput) {
   }
 
   const claimed = await db.update(installationState)
-    .set({ initializedAt: now, noticeVersion: NOTICE_VERSION, initializedByUserId: input.user.id })
+    .set({
+      initializedAt: now,
+      noticeVersion: NOTICE_VERSION,
+      initializedByUserId: input.user.id,
+      onboardingStep: "twilio",
+    })
     .where(and(eq(installationState.id, 1), isNull(installationState.initializedAt)))
     .returning({ id: installationState.id });
   // installation_state row is seeded by migration 0012; if a very old
@@ -136,7 +141,9 @@ export async function claimInstallation(input: ClaimInput) {
     const inserted = await db.insert(installationState).values({
       id: 1,
       initializedAt: now,
-      noticeVersion: NOTICE_VERSION, initializedByUserId: input.user.id,
+      noticeVersion: NOTICE_VERSION,
+      initializedByUserId: input.user.id,
+      onboardingStep: "twilio",
       createdAt: now,
     }).onConflictDoNothing().returning({ id: installationState.id });
     won = inserted.length > 0;

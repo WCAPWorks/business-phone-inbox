@@ -6,6 +6,7 @@ import { claimInviteByToken, createInviteLink, listInvites, revokeInvite } from 
 import { changeMemberRole, removeMember, transferOwnership } from "@/lib/business/members";
 import { normalizeRole, roleHasPermission } from "@/lib/business/permissions";
 import { DETAILING_BUSINESS_ID } from "@/lib/business/ids";
+import { NOTICE_VERSION } from "@/lib/notice";
 import { getDb } from "@/lib/db";
 import { resetEnvCache } from "@/lib/env";
 
@@ -45,7 +46,7 @@ describe("first-run bootstrap claim", () => {
     });
     expect(result.slug).toBe("new-biz");
     const [record] = await (await getDb()).select().from(installationState);
-    expect(record).toMatchObject({ noticeVersion: "1.1.1-2026-12-18.3", initializedByUserId: admin.id, initializedAt: expect.any(Date) });
+    expect(record).toMatchObject({ noticeVersion: NOTICE_VERSION, onboardingStep: "twilio", initializedByUserId: admin.id, initializedAt: expect.any(Date) });
     expect(await getInstallationStatus()).toEqual({ initialized: true });
     const db = await getDb();
     const [biz] = await db.select().from(businesses).where(eq(businesses.id, result.businessId));

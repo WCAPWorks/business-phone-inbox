@@ -2,7 +2,7 @@ import { inboundFallback } from "@/lib/voice/inbound";
 import { EMPTY_TWIML } from "@/lib/constants";
 import { logWarn } from "@/lib/logging";
 import { assertWebhookRateLimit, RateLimitError } from "@/lib/security/rate-limit";
-import { assertExpectedAccount, parseFormParams, validateTwilioSignature, webhookUrl } from "@/lib/twilio/validate";
+import { assertExpectedAccountAsync, parseFormParams, validateTwilioSignatureAsync, webhookUrl } from "@/lib/twilio/validate";
 import { applyVoiceStatusCallback } from "@/lib/voice/status";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const query = new URL(request.url).search;
   if (query && query !== "?stage=browser" && query !== "?stage=forward") return new Response("Forbidden", { status: 403 });
   const signature = request.headers.get("x-twilio-signature");
-  const valid = validateTwilioSignature({
+  const valid = await validateTwilioSignatureAsync({
     signature,
     url: webhookUrl("/api/twilio/voice-status") + query,
     params,
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     return new Response("Forbidden", { status: 403 });
   }
   try {
-    assertExpectedAccount(params);
+    await assertExpectedAccountAsync(params);
   } catch {
     return new Response("Forbidden", { status: 403 });
   }

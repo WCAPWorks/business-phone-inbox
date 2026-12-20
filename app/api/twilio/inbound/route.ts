@@ -4,9 +4,9 @@ import { logWarn } from "@/lib/logging";
 import { handleInboundSms } from "@/lib/messages/inbound";
 import { assertWebhookRateLimit, RateLimitError } from "@/lib/security/rate-limit";
 import {
-  assertExpectedAccount,
+  assertExpectedAccountAsync,
   parseFormParams,
-  validateTwilioSignature,
+  validateTwilioSignatureAsync,
   webhookUrl,
 } from "@/lib/twilio/validate";
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     throw error;
   }
   const signature = request.headers.get("x-twilio-signature");
-  const valid = validateTwilioSignature({
+  const valid = await validateTwilioSignatureAsync({
     signature,
     url: webhookUrl("/api/twilio/inbound"),
     params,
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     return new Response("Forbidden", { status: 403 });
   }
   try {
-    assertExpectedAccount(params);
+    await assertExpectedAccountAsync(params);
   } catch {
     return new Response("Forbidden", { status: 403 });
   }

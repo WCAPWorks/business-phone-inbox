@@ -1,7 +1,7 @@
 import { EMPTY_TWIML } from "@/lib/constants";
 import { logWarn } from "@/lib/logging";
 import { assertWebhookRateLimit, RateLimitError } from "@/lib/security/rate-limit";
-import { assertExpectedAccount, parseFormParams, validateTwilioSignature, webhookUrl } from "@/lib/twilio/validate";
+import { assertExpectedAccountAsync, parseFormParams, validateTwilioSignatureAsync, webhookUrl } from "@/lib/twilio/validate";
 import { applyCellularStatus } from "@/lib/voice/cellular";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +18,9 @@ export async function POST(request: Request) {
     if (error instanceof RateLimitError) return new Response("Too Many Requests", { status: 429 });
     throw error;
   }
-  if (!validateTwilioSignature({ signature: request.headers.get("x-twilio-signature"), url: `${webhookUrl("/api/twilio/cellular-status")}?id=${encodeURIComponent(id)}&kind=${kind}`, params })) return new Response("Forbidden", { status: 403 });
+  if (!(await validateTwilioSignatureAsync({ signature: request.headers.get("x-twilio-signature"), url: `${webhookUrl("/api/twilio/cellular-status")}?id=${encodeURIComponent(id)}&kind=${kind}`, params }))) return new Response("Forbidden", { status: 403 });
   try {
-    assertExpectedAccount(params);
+    await assertExpectedAccountAsync(params);
     await applyCellularStatus(id, kind as "operator" | "customer" | "conference", params);
     return new Response(EMPTY_TWIML, { status: 200, headers: { "Content-Type": "text/xml; charset=utf-8", "Cache-Control": "no-store" } });
   } catch {
