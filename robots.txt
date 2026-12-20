@@ -1,5 +1,3 @@
-# Pre-launch default: block indexing until founder authorizes public website release.
-# At public launch, change Disallow to Allow and add:
-# Sitemap: https://businessphoneinbox.com/sitemap.xml
 User-agent: *
-Disallow: /
+Allow: /
+Sitemap: https://wcapworks.github.io/business-phone-inbox/sitemap.xml
