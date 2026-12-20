@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 620" width="1400" height="620" role="img" aria-label="Business Phone Inbox transparent cost breakdown">
   <title>Business Phone Inbox Cost Structure</title>
   <rect width="1400" height="620" rx="24" fill="#090D0B"/>
-  <text x="64" y="68" font-family="Inter Variable, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1.4" fill="#28B884">WHAT YOU PAY</text>
-  <text x="64" y="108" font-family="Inter Variable, system-ui, sans-serif" font-size="32" font-weight="680" letter-spacing="-0.6" fill="#F4F7F5">Free software. Separate hosting and phone bills.</text>
-  <text x="64" y="140" font-family="Inter Variable, system-ui, sans-serif" font-size="16" fill="#93A59C">Your providers set their prices. What you pay depends on your plan and how much you use.</text>
+  <text x="64" y="68" font-family="Inter Variable, system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1.4" fill="#28B884">TRANSPARENT COST STRUCTURE</text>
+  <text x="64" y="108" font-family="Inter Variable, system-ui, sans-serif" font-size="32" font-weight="680" letter-spacing="-0.6" fill="#F4F7F5">The software is $0. You pay only your host and your actual usage.</text>
+  <text x="64" y="140" font-family="Inter Variable, system-ui, sans-serif" font-size="16" fill="#93A59C">No per-user seat subscriptions. Hosting and telecommunications usage charges from your own providers still apply.</text>
 
   <!-- Column 1: Software -->
   <rect x="64" y="182" width="396" height="330" rx="20" fill="#121916" stroke="#28B884" stroke-width="2"/>
@@ -12,10 +12,10 @@
   <text x="92" y="294" font-family="Inter Variable, system-ui, sans-serif" font-size="52" font-weight="700" letter-spacing="-1.5" fill="#28B884">$0</text>
   <text x="166" y="294" font-family="Inter Variable, system-ui, sans-serif" font-size="18" font-weight="600" fill="#93A59C">/ user / month</text>
   <text x="92" y="342" font-family="Inter Variable, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#F4F7F5">Apache 2.0 Open Source</text>
-  <text x="92" y="374" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• No fees for adding staff</text>
-  <text x="92" y="400" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Shared team inbox</text>
-  <text x="92" y="426" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• No WCAP Works account needed</text>
-  <text x="92" y="452" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Source code included</text>
+  <text x="92" y="374" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• No per-seat software fees</text>
+  <text x="92" y="400" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Unlimited workspaces and teammates</text>
+  <text x="92" y="426" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• No telemetry or license checks</text>
+  <text x="92" y="452" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Full source and CSV data export</text>
 
   <!-- Plus sign -->
   <text x="480" y="358" text-anchor="middle" font-family="Inter Variable, system-ui, sans-serif" font-size="34" font-weight="600" fill="#93A59C">+</text>
@@ -26,10 +26,10 @@
   <text x="618" y="228" text-anchor="middle" font-family="Inter Variable, system-ui, sans-serif" font-size="12" font-weight="700" fill="#5FE2B3">YOUR CLOUD OR SERVER</text>
   <text x="530" y="294" font-family="Inter Variable, system-ui, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.2" fill="#F4F7F5">Hosting</text>
   <text x="530" y="342" font-family="Inter Variable, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#F4F7F5">Paid directly to your host</text>
-  <text x="530" y="374" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• App and database</text>
-  <text x="530" y="400" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Storage and backups</text>
-  <text x="530" y="426" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Your choice of host</text>
-  <text x="530" y="452" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Prices depend on your plan</text>
+  <text x="530" y="374" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Next.js app + worker + PostgreSQL</text>
+  <text x="530" y="400" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Typical small team: modest cloud plan</text>
+  <text x="530" y="426" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Or run on your own Linux/Node server</text>
+  <text x="530" y="452" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Does not scale per user seat</text>
 
   <!-- Plus sign -->
   <text x="918" y="358" text-anchor="middle" font-family="Inter Variable, system-ui, sans-serif" font-size="34" font-weight="600" fill="#93A59C">+</text>
@@ -38,12 +38,12 @@
   <rect x="940" y="182" width="396" height="330" rx="20" fill="#121916" stroke="#22322B" stroke-width="1.5"/>
   <rect x="968" y="210" width="196" height="28" rx="14" fill="#162B23"/>
   <text x="1066" y="228" text-anchor="middle" font-family="Inter Variable, system-ui, sans-serif" font-size="12" font-weight="700" fill="#5FE2B3">YOUR TWILIO ACCOUNT</text>
-  <text x="968" y="294" font-family="Inter Variable, system-ui, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.2" fill="#F4F7F5">Phone service</text>
-  <text x="968" y="342" font-family="Inter Variable, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#F4F7F5">Paid directly to Twilio</text>
+  <text x="968" y="294" font-family="Inter Variable, system-ui, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.2" fill="#F4F7F5">Telecom</text>
+  <text x="968" y="342" font-family="Inter Variable, system-ui, sans-serif" font-size="15.5" font-weight="600" fill="#F4F7F5">Paid directly at carrier/Twilio rates</text>
   <text x="968" y="374" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Monthly phone number rental</text>
-  <text x="968" y="400" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Texts and photos</text>
+  <text x="968" y="400" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Per-segment SMS and MMS usage</text>
   <text x="968" y="426" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Per-minute voice and voicemail</text>
-  <text x="968" y="452" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Registration fees and taxes</text>
+  <text x="968" y="452" font-family="Inter Variable, system-ui, sans-serif" font-size="14" fill="#93A59C">• Carrier registration fees &amp; taxes</text>
 
-  <text x="64" y="566" font-family="Inter Variable, system-ui, sans-serif" font-size="12.5" fill="#93A59C">Long texts can count as several messages. Forwarded calls can cost extra. Check prices with your providers.</text>
+  <text x="64" y="566" font-family="Inter Variable, system-ui, sans-serif" font-size="12.5" fill="#93A59C">Actual operating costs depend on your host and messaging/calling volume. No guaranteed savings claim is made; check your provider invoices.</text>
 </svg>

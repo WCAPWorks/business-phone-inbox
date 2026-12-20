@@ -1,12 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://wcapworks.github.io/business-phone-inbox/</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/legal.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/disclaimer.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/privacy.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/security.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/support.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/trademarks.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/attribution.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/notice.html</loc></url>
-<url><loc>https://wcapworks.github.io/business-phone-inbox/license.html</loc></url>
+  <url>
+    <loc>https://businessphoneinbox.com/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
 </urlset>
