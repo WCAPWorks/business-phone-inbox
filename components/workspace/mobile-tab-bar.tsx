@@ -42,7 +42,7 @@ export function MobileTabBar({ businessSlug }: { businessSlug: string }) {
   return (
     <nav
       aria-label="Workspace"
-      className={`glass-nav fixed inset-x-0 bottom-0 z-40 border-t border-separator lg:hidden ${keyboardOpen ? "translate-y-full" : "translate-y-0"} transition-transform duration-200`}
+      className={`glass-nav fixed inset-x-0 bottom-0 z-40 border-t border-hairline lg:hidden ${keyboardOpen ? "translate-y-full" : "translate-y-0"} transition-transform duration-200`}
       style={{ paddingBottom: "var(--sab)" }}
     >
       <div className="mx-auto grid max-w-[560px] grid-cols-5 px-2">

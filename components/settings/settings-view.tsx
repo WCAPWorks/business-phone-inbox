@@ -116,7 +116,7 @@ export function SettingsView({
           </p>
         ) : null}
         <SectionHeader>Account</SectionHeader>
-        <section className="overflow-hidden rounded-[18px] bg-surface">
+        <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
           <Row label="Name" value={name} />
           <Row label="Email" value={email} />
           <div className="flex min-h-[52px] items-center justify-between gap-4 border-t border-hairline px-4">
@@ -127,7 +127,7 @@ export function SettingsView({
         </section>
 
         <SectionHeader>Notifications</SectionHeader>
-        <section className="overflow-hidden rounded-[18px] bg-surface">
+        <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
           <Row label="Notifications" value={notificationValue} accent={health === "operational" ? "text-success" : undefined} />
           <Row label="Home Screen" value={installed ? "Installed" : "Safari"} last />
         </section>
@@ -159,7 +159,7 @@ export function SettingsView({
         ) : null}
 
         <SectionHeader>Calls</SectionHeader>
-        <section className="overflow-hidden rounded-[18px] bg-surface">
+        <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
           <div className="flex min-h-[52px] items-center justify-between gap-4 px-4">
             <span className="shrink-0 text-[16px]">Voice calling</span>
             <span className={`text-[16px] ${voiceEnabled ? "text-success" : "text-muted"}`}>
@@ -216,7 +216,7 @@ export function SettingsView({
 
         {role === "owner" || role === "admin" ? <SoftwareUpdates /> : null}
         <SectionHeader>App</SectionHeader>
-        <section className="overflow-hidden rounded-[18px] bg-surface">
+        <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
           <div className="flex min-h-[52px] items-center justify-between gap-4 px-4">
             <span className="shrink-0 text-[16px]">Appearance</span>
             <ThemeSelector />
@@ -271,10 +271,9 @@ export function SettingsView({
         </form>
         {confirmingSignOut ? (
           <p className="mt-2 px-4 text-center text-[13px] leading-snug text-muted">
-            You&apos;ll need an email code to sign back in.
+            You&apos;ll need to sign back in with your password or passkey to return.
           </p>
         ) : null}
-        <p className="mt-6 text-center text-[12px] text-faint">Business Phone Inbox {APP_VERSION}</p>
       </div>
     </div>
   );

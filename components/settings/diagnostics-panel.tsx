@@ -47,8 +47,8 @@ type DiagnosticsData = {
 
 const STATE_META: Record<DiagnosticState, { label: string; tone: string; Icon: typeof CheckCircle2 }> = {
   connected: { label: "Connected", tone: "text-success", Icon: CheckCircle2 },
-  action_required: { label: "Action required", tone: "text-amber-600 dark:text-amber-400", Icon: AlertTriangle },
-  restricted: { label: "Restricted", tone: "text-amber-600 dark:text-amber-400", Icon: AlertTriangle },
+  action_required: { label: "Action required", tone: "text-[var(--warning)]", Icon: AlertTriangle },
+  restricted: { label: "Restricted", tone: "text-[var(--warning)]", Icon: AlertTriangle },
   not_configured: { label: "Not configured", tone: "text-muted", Icon: HelpCircle },
   unavailable: { label: "Unavailable", tone: "text-danger", Icon: XCircle },
   not_verified: { label: "Not verified", tone: "text-muted", Icon: AlertCircle },
@@ -144,7 +144,7 @@ export function DiagnosticsPanel({
   }
 
   return (
-    <div className={compact ? "" : "mt-4 rounded-[18px] bg-surface p-4"}>
+    <div className={compact ? "" : "mt-4 rounded-[18px] border border-hairline bg-surface p-4"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-[15px] font-semibold text-ink">Connection diagnostics</h3>

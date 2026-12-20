@@ -1,5 +1,5 @@
 import twilio from "twilio";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, lt, ne } from "drizzle-orm";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import {
   auditEvents,
@@ -806,6 +806,24 @@ export async function applyProvisioningPlan(input: {
       recoveryHint: null,
     };
   }
+
+  // Recover stale interrupted runs (> 3 min stuck in "applying") so operators
+  // are never permanently locked out after a crash or network drop.
+  const staleCutoff = new Date(Date.now() - 3 * 60_000);
+  await db
+    .update(telecomProvisioningSnapshots)
+    .set({
+      status: "partial_failure",
+      errorSummary: "A previous setup run stopped before finishing. Review a fresh plan or restore previous settings safely.",
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(telecomProvisioningSnapshots.twilioPhoneNumberSid, snapshot.twilioPhoneNumberSid),
+        eq(telecomProvisioningSnapshots.status, "applying"),
+        lt(telecomProvisioningSnapshots.updatedAt, staleCutoff),
+      ),
+    );
 
   // Prevent concurrent setup runs on the same phone number.
   const [inFlight] = await db

@@ -1,6 +1,7 @@
 import { getBetterAuth } from "@/lib/auth/better-auth-server";
 import { guardAuthEntry, isGuardedAuthEntryPath } from "@/lib/auth/entry-guard";
 import { isAllowlistedEmail, isAllowlistConfigured } from "@/lib/env";
+import { reauthClearCookieHeader } from "@/lib/security/admin-reauth";
 
 export const dynamic = "force-dynamic";
 
@@ -29,5 +30,15 @@ export async function POST(request: Request, context: RouteContext) {
       return Response.json({ message: "This account is not authorized for Business Phone Inbox." }, { status: 403 });
     }
   }
-  return auth.handler(request);
+  const response = await auth.handler(request);
+  if (path === "sign-out") {
+    const headers = new Headers(response.headers);
+    headers.append("Set-Cookie", reauthClearCookieHeader());
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+  return response;
 }

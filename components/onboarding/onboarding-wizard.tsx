@@ -530,7 +530,7 @@ export function OnboardingWizard({
                           <p className="mt-1 text-[12px] font-medium text-success">Already assigned to this business.</p>
                         ) : null}
                         {num.hasExternalVoice || num.hasExternalSms ? (
-                          <p className="mt-1 flex items-center gap-1 text-[12px] text-amber-700 dark:text-amber-400">
+                          <p className="mt-1 flex items-center gap-1 text-[12px] text-[var(--warning)]">
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
                             Currently connected to another {num.looksLikeStudioFlow ? "Twilio Studio Flow" : "service"} — we&apos;ll ask before changing anything.
                           </p>
@@ -687,7 +687,7 @@ export function OnboardingWizard({
 
             {plan.conflicts.length > 0 ? (
               <div className="mt-4 space-y-2">
-                <h3 className="text-[13px] font-semibold tracking-wide text-amber-700 dark:text-amber-400 uppercase">Conflicts to confirm</h3>
+                <h3 className="text-[13px] font-semibold tracking-wide text-[var(--warning)] uppercase">Conflicts to confirm</h3>
                 {plan.conflicts.map((conflict) => (
                   <label key={conflict.id} className="flex cursor-pointer items-start gap-2.5 rounded-[14px] border border-amber-500/30 bg-amber-500/10 p-3 text-[13.5px]">
                     <input

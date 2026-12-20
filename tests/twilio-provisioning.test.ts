@@ -405,4 +405,52 @@ describe("safe automatic Twilio provisioning", () => {
     expect(snap.status).toBe("rolled_back");
     vi.restoreAllMocks();
   });
+
+  it("auto-recovers stale interrupted applying snapshots (> 3 min) so operators are never locked out", async () => {
+    const db = await getDb();
+    const mock = makeMockClient();
+    setProvisioningClientFactoryForTests(() => mock.client);
+    await validateAndSaveTwilioAccount({ businessId: bizId, actorUserId: "u1", accountSid: ACCT, authToken: TOKEN });
+
+    const stuckId = newId();
+    const staleAt = new Date(Date.now() - 5 * 60_000);
+    await db.insert(telecomProvisioningSnapshots).values({
+      id: stuckId,
+      businessId: bizId,
+      phoneE164: mock.numState.phoneNumber,
+      twilioPhoneNumberSid: mock.numState.sid,
+      accountSid: ACCT,
+      planHash: "stale-hash",
+      status: "applying",
+      requestedCapabilities: { sms: true, outboundVoice: false, inboundVoice: false, externalReceptionist: true },
+      previousRouting: {},
+      stepsLog: [],
+      actorUserId: "u1",
+      createdAt: staleAt,
+      updatedAt: staleAt,
+    });
+
+    const freshPlan = await createProvisioningPlan({
+      businessId: bizId,
+      actorUserId: "u1",
+      twilioPhoneNumberSid: mock.numState.sid,
+      capabilities: { sms: true, outboundVoice: false, inboundVoice: false, externalReceptionist: true },
+    });
+    const applied = await applyProvisioningPlan({
+      businessId: bizId,
+      actorUserId: "u1",
+      snapshotId: freshPlan.snapshotId,
+      planHash: freshPlan.planHash,
+      confirmed: true,
+      acknowledgeConflicts: freshPlan.conflicts.map((c) => c.id),
+    });
+    expect(applied.status).toBe("applied");
+
+    const [recovered] = await db
+      .select()
+      .from(telecomProvisioningSnapshots)
+      .where(eq(telecomProvisioningSnapshots.id, stuckId));
+    expect(recovered.status).toBe("partial_failure");
+    expect(recovered.errorSummary).toMatch(/stopped before finishing/i);
+  });
 });

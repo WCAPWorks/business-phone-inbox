@@ -37,7 +37,7 @@ export function ErrorNotice({
     >
       <div className="flex items-start gap-2.5">
         {isWarning ? (
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warning)]" aria-hidden />
         ) : (
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
         )}

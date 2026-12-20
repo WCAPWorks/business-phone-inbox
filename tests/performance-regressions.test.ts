@@ -64,4 +64,13 @@ describe("performance and interaction regressions", () => {
     const sw = readFileSync(resolve(root, "public/sw.js"), "utf8");
     expect(sw).toContain('obp-shell-v4');
   });
+
+  it("handles optimistic send failure, fresh retry idempotency key, and incoming deduplication", () => {
+    const thread = readFileSync(resolve(root, "components/messages/thread.tsx"), "utf8");
+    expect(thread).toContain('delivery: "sending"');
+    expect(thread).toContain('delivery: "failed"');
+    expect(thread).toContain("knownIds.add(confirmed.id)");
+    expect(thread).toContain("current.some((m) => m.id === confirmed.id)");
+    expect(thread).toContain("clientRequestId");
+  });
 });

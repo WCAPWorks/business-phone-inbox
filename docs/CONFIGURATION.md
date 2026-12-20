@@ -19,7 +19,7 @@ Business Phone Inbox v1.2.0 supports two clean configuration modes:
 | `DATABASE_URL` | Required infrastructure | Postgres connection string (private network on Railway) |
 | `APP_ORIGIN` | Required / Derived | Public `https://` origin; auto-derived from `RAILWAY_PUBLIC_DOMAIN` when unset |
 | `BETTER_AUTH_SECRET` | Generated persistent secret | 32+ chars; seals auth sessions & reauth cookies |
-| `OBP_CREDENTIALS_KEY` | Generated persistent secret | 256-bit hex (`<64-hex>` or `v<N>:<64-hex>`); required for app-managed Twilio |
+| `OBP_CREDENTIALS_KEY` | Generated persistent secret | 256-bit hex (`<64-hex>` or `v<N>:<64-hex>`); required for app-managed Twilio. Intentionally unsealed on Railway so authorized project admins can back it up separately and run key rotation; shared with `worker` via `${{app.OBP_CREDENTIALS_KEY}}`. |
 | `OBP_INSTALL_TOKEN` | Generated persistent secret | One-time token for claiming `/setup` |
 | `OBP_CRON_SECRET` | Generated persistent secret | Shared secret for `/api/cron/tick` |
 | `OBP_DB_DRIVER` | Optional infrastructure | `pg` for standard/Docker/Railway Postgres; auto-detected for Neon |

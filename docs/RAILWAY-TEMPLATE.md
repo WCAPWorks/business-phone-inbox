@@ -22,7 +22,8 @@ and generate the secrets the app needs. Connect your own Twilio account using th
 | `worker` service | Same image, starts with `npm run worker` for due scheduled messages |
 | Database migrations | `npm run db:migrate` runs as a **pre-deploy** command: if a migration fails, the deploy stops instead of starting a broken app |
 | `APP_ORIGIN`, `BETTER_AUTH_URL`, `TWILIO_WEBHOOK_BASE_URL` | Derived from the app's generated Railway domain (`RAILWAY_PUBLIC_DOMAIN`), no manual address typing; set all three to your own domain if you attach one |
-| `BETTER_AUTH_SECRET`, `OBP_CRON_SECRET`, `OBP_CREDENTIALS_KEY` | Generated once per project (`secret(64)`). `OBP_CREDENTIALS_KEY` encrypts Twilio credentials saved inside the app and is shared with `worker` via service reference. |
+| `BETTER_AUTH_SECRET`, `OBP_CRON_SECRET` | Generated once per project (`secret(64)`), sealed (write-only). Worker generates its own sealed `BETTER_AUTH_SECRET`. |
+| `OBP_CREDENTIALS_KEY` | Generated once per project (`secret(64)`), **unsealed** so authorized project administrators can back it up separately from database dumps and run `npm run credentials:rotate`; shared with `worker` via `${{app.OBP_CREDENTIALS_KEY}}`. |
 | `OBP_INSTALL_TOKEN` | Generated separately and readable by authorized project members so an administrator can claim the installation once. Restrict access to Railway project variables. |
 | Web Push keys (`VAPID_*`) | Omitted by default: Railway cannot generate a matched key pair. Notifications stay off until the owner pastes a generated pair (see INSTALLATION.md §2b). Everything else works without them |
 | Live sending switches | Omitted by default so database defaults stay `false` until you turn them on in the in-app Setup Wizard or Settings; setting `TWILIO_LIVE_SEND_ENABLED` or `ALLOW_LIVE_SMS_CAMPAIGNS` in service variables overrides the in-app setting. |

@@ -1,5 +1,5 @@
 import twilio from "twilio";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import {
   calls,
   installationTelecomConfig,
@@ -89,9 +89,11 @@ export async function runConnectionDiagnostics(
 
   try {
     const [inbound] = await db.select({ createdAt: messages.createdAt }).from(messages)
-      .where(eq(messages.businessId, businessId)).orderBy(desc(messages.createdAt)).limit(1);
+      .where(and(eq(messages.businessId, businessId), eq(messages.direction, "inbound"), isNotNull(messages.twilioSid)))
+      .orderBy(desc(messages.createdAt)).limit(1);
     const [delivered] = await db.select({ deliveredAt: messages.deliveredAt }).from(messages)
-      .where(eq(messages.businessId, businessId)).orderBy(desc(messages.deliveredAt)).limit(1);
+      .where(and(eq(messages.businessId, businessId), isNotNull(messages.deliveredAt), isNotNull(messages.twilioSid)))
+      .orderBy(desc(messages.deliveredAt)).limit(1);
     const [failed] = await db.select({ createdAt: messages.createdAt, status: messages.providerStatus }).from(messages)
       .where(eq(messages.businessId, businessId)).orderBy(desc(messages.createdAt)).limit(1);
     const [lastCall] = await db.select({ createdAt: calls.createdAt }).from(calls)
@@ -249,7 +251,8 @@ export async function runConnectionDiagnostics(
         ? "action_required"
         : "unavailable";
 
-  const endToEndDeliveryVerified = Boolean(lastDeliveredSmsAt || lastInboundSmsAt);
+  const endToEndDeliveryVerified =
+    config.source !== "unconfigured" && Boolean(lastDeliveredSmsAt || lastInboundSmsAt);
 
   const checks: DiagnosticCheck[] = [
     {

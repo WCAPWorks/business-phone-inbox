@@ -275,7 +275,7 @@ export function InboxView({
   }, [items, query]);
 
   return (
-    <div className={embedded ? "flex h-[100dvh] w-full min-h-0 flex-col lg:h-full" : "screen-narrow flex h-[100dvh] flex-col"} style={{ paddingTop: "var(--sat)" }}>
+    <div className={embedded ? "flex h-[calc(100dvh-57px-var(--sab))] w-full min-h-0 flex-col lg:h-full" : "screen-narrow flex h-[calc(100dvh-57px-var(--sab))] flex-col lg:h-[100dvh]"} style={{ paddingTop: "var(--sat)" }}>
       <header className="glass-nav z-10 px-4 pb-3 pt-3">
         <div className="flex items-center justify-between">
           <div>

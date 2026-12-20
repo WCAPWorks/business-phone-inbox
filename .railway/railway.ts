@@ -37,8 +37,9 @@ export default defineRailway(() => {
       // Generated once, sealed (write-only), persistent across redeploys.
       BETTER_AUTH_SECRET: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
       // Dedicated 256-bit AES-GCM key encrypting app-managed Twilio credentials.
-      // Shared with the worker below. Back up securely outside the database!
-      OBP_CREDENTIALS_KEY: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
+      // Unsealed so authorized project admins can back it up separately from DB dumps
+      // and run key rotation; shared with the worker via reference variable below.
+      OBP_CREDENTIALS_KEY: { generator: '${{secret(64, "abcdef0123456789")}}' },
       // Readable once by project administrators to claim /setup.
       OBP_INSTALL_TOKEN: { generator: '${{secret(64, "abcdef0123456789")}}' },
       OBP_CRON_SECRET: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
@@ -64,10 +65,11 @@ export default defineRailway(() => {
       OBP_ENVIRONMENT: "production",
       DATABASE_URL: db.env.DATABASE_URL,
       OBP_DB_DRIVER: "pg",
-      // Shared references keep app and worker perfectly aligned.
+      // Shared references keep app and worker perfectly aligned (unsealed values only).
+      // Worker gets its own sealed BETTER_AUTH_SECRET matching v1.1.2 (never reference sealed vars).
       APP_ORIGIN: "${{app.APP_ORIGIN}}",
       TWILIO_WEBHOOK_BASE_URL: "${{app.TWILIO_WEBHOOK_BASE_URL}}",
-      BETTER_AUTH_SECRET: "${{app.BETTER_AUTH_SECRET}}",
+      BETTER_AUTH_SECRET: { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true },
       OBP_CREDENTIALS_KEY: "${{app.OBP_CREDENTIALS_KEY}}",
     },
   });
