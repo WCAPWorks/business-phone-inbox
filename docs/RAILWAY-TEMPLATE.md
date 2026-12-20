@@ -1,14 +1,17 @@
 # Railway template
 
-The planned Railway template uses one Railway
+The published Railway template ([Deploy on Railway](https://railway.com/deploy/business-phone-inbox)) uses one Railway
 account to provision the app, its Postgres database, and the background worker,
 and generate the secrets the app needs. Connect your own Twilio account using the app and service variables. Source deployment and updates may require GitHub.
 
-> **Status: prepared, not yet cloud-validated.** The current definition in
-> `.railway/railway.ts` requires validation against Railway's live configuration.
-> No fresh-account deploy-button test has been performed.
-> Use the [manual install instructions](INSTALLATION.md) while the template
-> is unavailable.
+> **Status: published and template-verified.** The live Railway template
+> (`https://railway.com/deploy/business-phone-inbox`) has been validated with a
+> fresh template deployment on Railway (provisioning, generated secrets, private
+> networking, database migrations, app/worker startup, auth, and desktop/mobile
+> browser checks). Fresh third-party Railway account onboarding/billing and live
+> carrier-level Twilio calls or SMS remain unverified until exercised by the
+> operator; the [manual install instructions](INSTALLATION.md) remain available
+> as an alternative.
 
 ## What the template provisions
 
@@ -19,9 +22,9 @@ and generate the secrets the app needs. Connect your own Twilio account using th
 | `worker` service | Same image, starts with `npm run worker` for due scheduled messages |
 | Database migrations | `npm run db:migrate` runs as a **pre-deploy** command: if a migration fails, the deploy stops instead of starting a broken app |
 | `APP_ORIGIN`, `BETTER_AUTH_URL`, `TWILIO_WEBHOOK_BASE_URL` | Derived from the app's generated Railway domain (`RAILWAY_PUBLIC_DOMAIN`), no manual address typing; set all three to your own domain if you attach one |
-| `BETTER_AUTH_SECRET`, `OBP_CRON_SECRET` | Generated once per project and sealed (write-only). |
+| `BETTER_AUTH_SECRET`, `OBP_CRON_SECRET` | Generated once per project (`secret(64)`). |
 | `OBP_INSTALL_TOKEN` | Generated separately and readable by authorized project members so an administrator can claim the installation once. Restrict access to Railway project variables. |
-| Web Push keys (`VAPID_*`) | Left empty on purpose: Railway cannot generate a matched key pair. Notifications stay off until the owner pastes a generated pair (see INSTALLATION.md §2b). Everything else works without them |
+| Web Push keys (`VAPID_*`) | Omitted by default: Railway cannot generate a matched key pair. Notifications stay off until the owner pastes a generated pair (see INSTALLATION.md §2b). Everything else works without them |
 | Live sending switches | `TWILIO_LIVE_SEND_ENABLED=false`, `ALLOW_LIVE_SMS_CAMPAIGNS=false`, texting and campaigns stay off until the owner turns them on in service variables |
 
 Backups: Railway point-in-time recovery and volume snapshots depend on the
@@ -29,9 +32,9 @@ plan you choose. The template does not silently include a backup plan; see
 [docs/BACKUP.md](BACKUP.md) for the portable `pg_dump` procedure, which works
 unchanged on Railway.
 
-## Planned setup
+## Setup
 
-Once a template exists, inspect services and costs before provisioning. Use the generated HTTPS address and claim /setup with the token in the app service variables. Restrict access to project administrators who can read it. Follow Settings → Phone connection and configure keys in service variables. Until then use the manual guide.
+Deploy via [Deploy on Railway](https://railway.com/deploy/business-phone-inbox) and inspect services and costs before provisioning. Once online, open the generated `https://` address at `/setup`, create your administrator account, and claim the installation with `OBP_INSTALL_TOKEN` from the `app` service variables. Restrict access to project administrators who can read those variables. Follow **Settings → Phone connection** and configure Twilio keys in service variables. Manual setup remains documented in [docs/INSTALLATION.md](INSTALLATION.md).
 
 ## Updates
 
@@ -53,13 +56,13 @@ anything by itself.
    a generated public HTTPS domain for the app and no public domain or TCP
    proxy for Postgres or the worker. Save generators and service references
    in the template, never a prototype's environment values or credentials.
-3. Use the template URL Railway returns after creation. Public marketplace
-   listing is a separate Railway action. Keep the manual installation path
-   visible and describe the template as unverified on a fresh account
-   until that flow is exercised. Keep referral and kickback options off.
-4. Once the template URL resolves to the correct deployment configuration,
-   use it in README and on the marketing site. Do not use a placeholder
-   or advertise fresh-account validation.
+3. The published template URL (`https://railway.com/deploy/business-phone-inbox`)
+   has been verified by deploying into a fresh Railway project under the
+   authorizing workspace. Keep the manual installation path visible and clearly
+   note that fresh third-party Railway account onboarding and live Twilio
+   carrier delivery still depend on operator credentials.
+4. Keep README, documentation, and the marketing site synchronized with
+   `https://railway.com/deploy/business-phone-inbox`.
 
 ## Service configuration
 
