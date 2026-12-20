@@ -63,6 +63,9 @@ export async function createScheduledMessage(input: {
   const config = await getRuntimeTelecomConfig();
   const now = new Date();
   const row = await db.transaction(async (tx) => {
+    // Serialize workspace-wide pending counts across concurrent conversations
+    // so distinct threads cannot collectively exceed MAX_PENDING_SCHEDULED_PER_BUSINESS.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`scheduled:${input.businessId}`}))`);
     const lockedConvRaw = await tx.execute(sql`
       SELECT id, opted_out_at
       FROM conversations

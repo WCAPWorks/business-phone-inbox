@@ -37,7 +37,7 @@ def render(key, local=False):
                 break
         else:
             if not href.startswith('https://'):
-                href = 'https://github.com/WCAPWorks/business-phone-inbox/blob/v1.1.2/' + href
+                href = 'https://github.com/WCAPWorks/business-phone-inbox/blob/v1.2.0/' + href
         return f'<a href="{href}">{label}</a>'
     for line in text.splitlines():
         if not line.strip() or line.startswith('# '): continue
@@ -74,8 +74,9 @@ def page(key,local=False):
                 body=render(slug, True).replace('<h2>','<h3>').replace('</h2>','</h3>')
                 content+=f'<section id="{slug}"><h2>{title}</h2>{body}<a href="#top">Back to contents</a></section>'
     target=root/'public' if local else site
+    robots='<meta name="robots" content="noindex, nofollow">' if local else ''
     (target/filename).write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex, nofollow">{canonical}<link rel="icon" href="{icon}"><title>{name} | Business Phone Inbox</title><style>{style}</style>
+{robots}{canonical}<link rel="icon" href="{icon}"><title>{name} | Business Phone Inbox</title><style>{style}</style>
 <body id="top"><header><a href="{home}"><img width="30" height="30" alt="" src="{icon}">Business Phone Inbox</a><a href="{centre}">Legal &amp; About</a></header>
 <main><small>v1.2.0 · Effective 20 December 2026</small><h1>{name}</h1>{content}</main>
 <footer>WCAP Works Inc.<a href="{centre}">All policies</a><a href="{home}">Home</a></footer></body></html>""")

@@ -128,6 +128,7 @@ import {
 import { suppressPhone, unsuppressPhone } from "@/lib/campaigns/suppression";
 import {
   createScheduledMessage,
+  MAX_PENDING_SCHEDULED_PER_BUSINESS,
   MAX_PENDING_SCHEDULED_PER_CONVERSATION,
   MAX_SCHEDULE_HORIZON_MS,
   processDueScheduledMessages,
@@ -764,6 +765,80 @@ describe("Findings 6 & 8: persistent rate limits, spoofed IP resistance, and sch
       ).toHaveLength(3);
     } finally {
       await db.delete(scheduledMessages).where(eq(scheduledMessages.conversationId, convId));
+    }
+  });
+
+  it("enforces workspace-wide pending scheduled message cap atomically across distinct conversations", async () => {
+    const db = await getDb();
+    const now = new Date();
+    const bizId = newId();
+    createdBizIds.push(bizId);
+    await db.insert(businesses).values({
+      id: bizId,
+      name: "Scheduled Cap Biz",
+      slug: `sched-cap-${bizId.slice(0, 8)}`,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const member = await seedUserWithRole(bizId, "member", "sched-bizcap");
+    const convIds = Array.from({ length: 6 }, () => newId());
+    await db.insert(conversations).values(
+      convIds.map((id) => ({
+        id,
+        businessId: bizId,
+        remotePhoneE164: freshPhone(),
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+    // Seed 41, 41, 41, 41, 41, 42 = 247 pending rows (every conversation stays under 50).
+    const seedCounts = [41, 41, 41, 41, 41, 42];
+    const seedRows = seedCounts.flatMap((n, idx) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: newId(),
+        businessId: bizId,
+        conversationId: convIds[idx],
+        createdByUserId: member.id,
+        createdByName: member.name,
+        body: `biz-seed-${idx}-${i}`,
+        scheduledFor: new Date(Date.now() + 3600_000),
+        status: "pending",
+        clientRequestId: newId(),
+        attempts: 0,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+    expect(seedRows).toHaveLength(MAX_PENDING_SCHEDULED_PER_BUSINESS - 3);
+    await db.insert(scheduledMessages).values(seedRows);
+
+    try {
+      const results = await Promise.allSettled(
+        convIds.map((conversationId, idx) =>
+          createScheduledMessage({
+            user: member,
+            businessId: bizId,
+            businessSlug: `sched-cap-${bizId.slice(0, 8)}`,
+            conversationId,
+            body: `biz-race-${idx}`,
+            scheduledFor: new Date(Date.now() + 3600_000),
+          }),
+        ),
+      );
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+      expect(
+        results.filter(
+          (r) =>
+            r.status === "rejected" &&
+            (r.reason as { code?: string; status?: number }).code === "SCHEDULE_LIMIT_REACHED" &&
+            (r.reason as { status?: number }).status === 429,
+        ),
+      ).toHaveLength(3);
+      const remaining = await db.select({ id: scheduledMessages.id }).from(scheduledMessages).where(eq(scheduledMessages.businessId, bizId));
+      expect(remaining).toHaveLength(MAX_PENDING_SCHEDULED_PER_BUSINESS);
+    } finally {
+      await db.delete(scheduledMessages).where(eq(scheduledMessages.businessId, bizId));
+      await db.delete(conversations).where(eq(conversations.businessId, bizId));
     }
   });
 });
