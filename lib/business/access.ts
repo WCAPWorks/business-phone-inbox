@@ -1,12 +1,14 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   authUsers,
   businessMemberships,
   businessPhoneNumbers,
   businesses,
+  installationState,
   operatorVoiceProfiles,
   userWorkspacePreferences,
 } from "@/db/schema";
+import { roleHasPermission } from "@/lib/business/permissions";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { normalizeToE164, phonesMatch } from "@/lib/phone";
@@ -308,7 +310,6 @@ export async function provisionUserAccess(user: { id: string; email: string; nam
   // where the provider reports verification (Better Auth password
   // sign-up is unverified): an unverified account that squats an invited
   // address gains no membership. Token-claimed invites are unaffected.
-  const mayClaimByEmail = user.emailVerified !== false;
   // Fast path: this runs on (nearly) every authenticated request, so
   // avoid the write CTE when there is nothing to claim or import.
   // One read-only round trip: a live pending invite for this email,
@@ -325,12 +326,19 @@ export async function provisionUserAccess(user: { id: string; email: string; nam
       ) AS has_profile,
       EXISTS (
         SELECT 1 FROM "user" WHERE id = ${user.id}
-      ) AS has_auth_user
+      ) AS has_auth_user,
+      (SELECT email_verified FROM "user" WHERE id = ${user.id} LIMIT 1) AS auth_email_verified
   `);
   const probeRows = (Array.isArray(probe) ? probe : (probe as { rows?: unknown[] }).rows ?? []) as Array<Record<string, unknown>>;
   const pendingInvite = probeRows[0]?.pending_invite === true;
   const hasProfile = probeRows[0]?.has_profile === true;
   const hasAuthUser = probeRows[0]?.has_auth_user === true;
+  const allowAutoClaim =
+    user.emailVerified === true
+      ? true
+      : user.emailVerified === false
+        ? false
+        : probeRows[0]?.auth_email_verified !== false;
   if (!hasAuthUser) {
     // Mirror the signed-in identity into the local user table once, so
     // member directories can resolve real names/emails. Better Auth
@@ -348,14 +356,14 @@ export async function provisionUserAccess(user: { id: string; email: string; nam
       updatedAt: now,
     }).onConflictDoNothing();
   }
-  if ((!mayClaimByEmail || !pendingInvite) && (!callback || hasProfile)) return;
+  if ((!allowAutoClaim || !pendingInvite) && (!callback || hasProfile)) return;
   await db.execute(sql`
     WITH claimed AS (
       UPDATE business_membership_invites SET claimed_user_id = ${user.id}, claimed_at = now()
       WHERE email = ${email} AND claimed_user_id IS NULL
         AND revoked_at IS NULL
         AND (expires_at IS NULL OR expires_at > now())
-        AND ${mayClaimByEmail}
+        AND ${allowAutoClaim}
       RETURNING business_id, role
     ), memberships AS (
       INSERT INTO business_memberships (id, business_id, user_id, role, status, created_at, updated_at)
@@ -376,4 +384,70 @@ export async function requireOperatorCallback(userId: string) {
     throw httpError(409, "CELLULAR_NOT_CONFIGURED", "Cellular calling is not configured for this user.");
   }
   return profile.callbackPhoneE164;
+}
+
+/**
+ * Ensures the caller is permitted to inspect or modify installation-wide
+ * Twilio credentials, kill switches, or onboarding state. Single-workspace
+ * installs (or installs with no recorded initializer) allow any workspace
+ * owner/admin with configure_telecom. On multi-workspace installs, secondary
+ * workspace admins cannot alter shared installation-level telecom config
+ * unless they share admin/owner governance on a workspace with the
+ * installation owner.
+ */
+export async function requireInstallationTelecomAdmin(userId: string, access: BusinessAccess): Promise<void> {
+  if (!roleHasPermission(access.membership.role, "configure_telecom")) {
+    throw httpError(403, "FORBIDDEN_ROLE", "Your role does not allow this action.");
+  }
+  const db = await getDb();
+  const [[state], [bizCount]] = await Promise.all([
+    db.select({ initializedByUserId: installationState.initializedByUserId })
+      .from(installationState)
+      .where(eq(installationState.id, 1))
+      .limit(1),
+    db.select({ n: count() }).from(businesses),
+  ]);
+  const ownerId = state?.initializedByUserId;
+  if (!ownerId || Number(bizCount?.n ?? 0) <= 1 || userId === ownerId) return;
+
+  const ownerMemberships = await db
+    .select({ businessId: businessMemberships.businessId, role: businessMemberships.role })
+    .from(businessMemberships)
+    .where(and(eq(businessMemberships.userId, ownerId), eq(businessMemberships.status, "active")));
+  const ownerAdminBizIds = ownerMemberships
+    .filter((m) => roleHasPermission(m.role, "configure_telecom"))
+    .map((m) => m.businessId);
+  if (ownerAdminBizIds.length === 0) {
+    // Ownership-transfer fallback: if the original initializer no longer holds
+    // an active configure_telecom membership, govern via the earliest-created
+    // workspace so transferring ownership and removing the old account never
+    // locks out the new installation owner.
+    const [primaryBiz] = await db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .orderBy(asc(businesses.createdAt), asc(businesses.id))
+      .limit(1);
+    if (!primaryBiz) return;
+    const primaryMembers = await db
+      .select({ userId: businessMemberships.userId, role: businessMemberships.role })
+      .from(businessMemberships)
+      .where(and(eq(businessMemberships.businessId, primaryBiz.id), eq(businessMemberships.status, "active")));
+    const primaryAdmins = primaryMembers.filter((m) => roleHasPermission(m.role, "configure_telecom"));
+    if (primaryAdmins.length === 0) return;
+    if (!primaryAdmins.some((m) => m.userId === userId)) {
+      throw httpError(403, "INSTALLATION_ADMIN_REQUIRED", "Only an installation administrator can change shared Twilio account settings.");
+    }
+    return;
+  }
+  const actorShared = await db
+    .select({ role: businessMemberships.role })
+    .from(businessMemberships)
+    .where(and(
+      eq(businessMemberships.userId, userId),
+      eq(businessMemberships.status, "active"),
+      inArray(businessMemberships.businessId, ownerAdminBizIds),
+    ));
+  if (!actorShared.some((m) => roleHasPermission(m.role, "configure_telecom"))) {
+    throw httpError(403, "INSTALLATION_ADMIN_REQUIRED", "Only an installation administrator can change shared Twilio account settings.");
+  }
 }

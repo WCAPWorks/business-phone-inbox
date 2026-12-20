@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   return withBusinessJson(request, async (user, access) => {
+    requirePermission(access, "view_conversations");
     const url = new URL(request.url);
     const query = url.searchParams.get("q") ?? undefined;
     const unreadOnly = url.searchParams.get("unread") === "1";

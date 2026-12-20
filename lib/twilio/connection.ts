@@ -1,7 +1,11 @@
+import { ne } from "drizzle-orm";
 import twilio from "twilio";
+import { businessPhoneNumbers } from "@/db/schema";
+import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { isLiveSendEnabled, isVoiceEnabled } from "@/lib/env";
 import { listBusinessPhones, getWorkspaceSettings } from "@/lib/business/settings";
+import { normalizeToE164 } from "@/lib/phone";
 import { webhookUrl } from "@/lib/twilio/validate";
 
 /**
@@ -32,18 +36,38 @@ export type AccountNumber = {
   mms: boolean;
 };
 
-export async function listAccountNumbers(): Promise<AccountNumber[]> {
+export async function listAccountNumbers(businessId?: string): Promise<AccountNumber[]> {
   const client = getReadClient();
   if (!client) return [];
   const numbers = await client.incomingPhoneNumbers.list({ limit: 20 });
-  return numbers.map((n) => ({
-    sid: n.sid,
-    phoneNumber: n.phoneNumber,
-    friendlyName: n.friendlyName ?? null,
-    sms: Boolean(n.capabilities?.sms),
-    voice: Boolean(n.capabilities?.voice),
-    mms: Boolean(n.capabilities?.mms),
-  }));
+  let otherPhones = new Set<string>();
+  let otherSids = new Set<string>();
+  if (businessId) {
+    const db = await getDb();
+    const rows = await db
+      .select({
+        phoneE164: businessPhoneNumbers.phoneE164,
+        twilioPhoneNumberSid: businessPhoneNumbers.twilioPhoneNumberSid,
+      })
+      .from(businessPhoneNumbers)
+      .where(ne(businessPhoneNumbers.businessId, businessId));
+    otherPhones = new Set(rows.map((r) => normalizeToE164(r.phoneE164) ?? r.phoneE164));
+    otherSids = new Set(rows.map((r) => r.twilioPhoneNumberSid).filter((s): s is string => Boolean(s)));
+  }
+  return numbers
+    .filter((n) => {
+      if (!businessId) return true;
+      const normalized = normalizeToE164(n.phoneNumber) ?? n.phoneNumber;
+      return !otherPhones.has(normalized) && !otherSids.has(n.sid);
+    })
+    .map((n) => ({
+      sid: n.sid,
+      phoneNumber: n.phoneNumber,
+      friendlyName: n.friendlyName ?? null,
+      sms: Boolean(n.capabilities?.sms),
+      voice: Boolean(n.capabilities?.voice),
+      mms: Boolean(n.capabilities?.mms),
+    }));
 }
 
 function pathSuffix(url: string | null | undefined): string | null {

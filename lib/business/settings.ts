@@ -68,6 +68,48 @@ function validateBusinessHours(input: Record<string, [string, string] | null> | 
   return out;
 }
 
+function isPrivateOrLocalHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  if (host === "::1" || host === "::" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("::ffff:127.") || host.startsWith("::ffff:10.") || host.startsWith("::ffff:169.254.") || host.startsWith("::ffff:192.168.")) {
+    return true;
+  }
+  return false;
+}
+
+function validateGreetingUrl(raw: string): string | null {
+  const url = raw.trim();
+  if (!url) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw httpError(400, "BAD_GREETING_URL", "The voicemail greeting must be a valid https URL.");
+  }
+  if (parsed.protocol !== "https:") {
+    throw httpError(400, "BAD_GREETING_URL", "The voicemail greeting must be an https URL.");
+  }
+  if (parsed.username || parsed.password) {
+    throw httpError(400, "BAD_GREETING_URL", "The voicemail greeting URL must not include credentials.");
+  }
+  if (isPrivateOrLocalHost(parsed.hostname)) {
+    throw httpError(400, "BAD_GREETING_URL", "The voicemail greeting must point to a public https address.");
+  }
+  return parsed.toString();
+}
+
 export async function updateWorkspaceSettings(businessId: string, patch: WorkspaceSettingsPatch) {
   const db = await getDb();
   const current = await getWorkspaceSettings(businessId);
@@ -132,9 +174,7 @@ export async function updateWorkspaceSettings(businessId: string, patch: Workspa
     set.afterHoursBehavior = patch.afterHoursBehavior;
   }
   if (patch.voicemailGreetingUrl !== undefined) {
-    const url = (patch.voicemailGreetingUrl ?? "").trim();
-    if (url && !/^https:\/\//i.test(url)) throw httpError(400, "BAD_GREETING_URL", "The voicemail greeting must be an https URL.");
-    set.voicemailGreetingUrl = url || null;
+    set.voicemailGreetingUrl = validateGreetingUrl(patch.voicemailGreetingUrl ?? "");
   }
   void current;
   await db.update(businesses).set(set).where(eq(businesses.id, businessId));
@@ -160,6 +200,10 @@ export async function addBusinessPhone(input: {
 }) {
   const phoneE164 = normalizeToE164(input.phoneE164);
   if (!phoneE164) throw httpError(400, "BAD_PHONE", "Enter the number in international format, for example +1 555 010 0000.");
+  const trimmedSid = input.twilioPhoneNumberSid?.trim() || null;
+  if (trimmedSid && !/^PN[0-9a-fA-F]{32}$/.test(trimmedSid)) {
+    throw httpError(400, "BAD_PHONE_SID", "Enter a valid Twilio phone number SID (PN followed by 32 hex characters).");
+  }
   const db = await getDb();
   const now = new Date();
   const newIdValue = newId();
@@ -171,11 +215,21 @@ export async function addBusinessPhone(input: {
       .where(eq(businessPhoneNumbers.businessId, input.businessId))
       .orderBy(asc(businessPhoneNumbers.id))
       .for("update");
+    if (trimmedSid) {
+      const [existingSid] = await tx
+        .select({ id: businessPhoneNumbers.id })
+        .from(businessPhoneNumbers)
+        .where(eq(businessPhoneNumbers.twilioPhoneNumberSid, trimmedSid))
+        .limit(1);
+      if (existingSid) {
+        throw httpError(409, "PHONE_SID_TAKEN", "That Twilio phone number SID is already connected to a workspace.");
+      }
+    }
     const inserted = await tx.insert(businessPhoneNumbers).values({
       id: newIdValue,
       businessId: input.businessId,
       phoneE164,
-      twilioPhoneNumberSid: input.twilioPhoneNumberSid?.trim() || null,
+      twilioPhoneNumberSid: trimmedSid,
       voiceEnabled: input.voiceEnabled ?? true,
       smsEnabled: input.smsEnabled ?? true,
       isPrimary: Boolean(input.makePrimary),
@@ -220,11 +274,17 @@ export async function removeBusinessPhone(input: { businessId: string; phoneId: 
     if (rows.length <= 1) {
       throw httpError(409, "LAST_NUMBER", "A business needs at least one phone number. Connect a replacement first, then remove this one.");
     }
-    await tx.delete(businessPhoneNumbers).where(eq(businessPhoneNumbers.id, input.phoneId));
+    await tx.delete(businessPhoneNumbers).where(and(
+      eq(businessPhoneNumbers.id, input.phoneId),
+      eq(businessPhoneNumbers.businessId, input.businessId),
+    ));
     if (target.isPrimary) {
       const rest = rows.filter((row) => row.id !== input.phoneId);
       if (rest[0]) {
-        await tx.update(businessPhoneNumbers).set({ isPrimary: true, updatedAt: now }).where(eq(businessPhoneNumbers.id, rest[0].id));
+        await tx.update(businessPhoneNumbers).set({ isPrimary: true, updatedAt: now }).where(and(
+          eq(businessPhoneNumbers.id, rest[0].id),
+          eq(businessPhoneNumbers.businessId, input.businessId),
+        ));
       }
     }
     await tx.insert(auditEvents).values({

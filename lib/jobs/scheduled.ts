@@ -1,10 +1,12 @@
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, count, eq, lte, sql } from "drizzle-orm";
 import { businessMemberships, businesses, messages, scheduledMessages, workerHeartbeats } from "@/db/schema";
 import { BusinessError } from "@/lib/business/access";
+import { roleHasPermission } from "@/lib/business/permissions";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { newId, secretsEqual, sha256Hex } from "@/lib/crypto";
 import { logInfo, logWarn } from "@/lib/logging";
+import { destinationRejection } from "@/lib/phone";
 import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { sendOutboundSms } from "@/lib/messages/send";
 import { getConversation } from "@/lib/messages/queries";
@@ -20,6 +22,10 @@ export function isValidCronSecret(presented: string | null | undefined): boolean
   if (!secret || !presented) return false;
   return secretsEqual(sha256Hex(presented), sha256Hex(secret));
 }
+
+export const MAX_PENDING_SCHEDULED_PER_BUSINESS = 250;
+export const MAX_PENDING_SCHEDULED_PER_CONVERSATION = 50;
+export const MAX_SCHEDULE_HORIZON_MS = 90 * 24 * 60 * 60 * 1000;
 
 export async function createScheduledMessage(input: {
   user: { id: string; email: string; name: string };
@@ -37,6 +43,9 @@ export async function createScheduledMessage(input: {
   if (input.scheduledFor.getTime() <= Date.now() + 30_000) {
     throw httpError(400, "TIME_IN_PAST", "Choose a send time at least a few seconds in the future.");
   }
+  if (input.scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_HORIZON_MS) {
+    throw httpError(400, "TIME_TOO_FAR", "Choose a send time within the next 90 days.");
+  }
   const env = getEnv();
   const estimate = estimateSegments(body, { smartEncode: true });
   if (estimate.segments > env.MAX_SMS_SEGMENTS_PER_MESSAGE) {
@@ -45,30 +54,59 @@ export async function createScheduledMessage(input: {
   const db = await getDb();
   const conversation = await getConversation(input.businessId, input.conversationId);
   if (!conversation) throw httpError(404, "NOT_FOUND", "Conversation not found.");
+  const destinationError = destinationRejection(conversation.remotePhoneE164);
+  if (destinationError) throw httpError(400, "DESTINATION_NOT_ALLOWED", destinationError);
   // Attachments are validated at schedule time (owned by the creator in
   // this conversation), not first at send time where a bad reference
   // would strand the row.
   await loadSendAttachments(attachmentIds, input.conversationId, input.user.id);
-  if (conversation.optedOutAt) throw httpError(409, "OPTED_OUT", "This number has opted out of SMS.");
   const config = await getRuntimeTelecomConfig();
   const now = new Date();
-  const inserted = await db.insert(scheduledMessages).values({
-    id: newId(),
-    businessId: input.businessId,
-    conversationId: conversation.id,
-    createdByUserId: input.user.id,
-    createdByName: input.user.name,
-    body,
-    attachmentIds: attachmentIds.length ? attachmentIds : null,
-    scheduledFor: input.scheduledFor,
-    status: "pending",
-    clientRequestId: newId(),
-    attempts: 0,
-    accountSid: config.accountSid,
-    createdAt: now,
-    updatedAt: now,
-  }).returning();
-  const row = inserted[0];
+  const row = await db.transaction(async (tx) => {
+    const lockedConvRaw = await tx.execute(sql`
+      SELECT id, opted_out_at
+      FROM conversations
+      WHERE id = ${conversation.id}::uuid AND business_id = ${input.businessId}::uuid
+      FOR UPDATE
+    `);
+    const lockedRows = (Array.isArray(lockedConvRaw) ? lockedConvRaw : (lockedConvRaw as unknown as { rows: Array<{ id: string; opted_out_at: string | Date | null }> }).rows) as Array<{ id: string; opted_out_at: string | Date | null }>;
+    const lockedConv = lockedRows[0];
+    if (!lockedConv) throw httpError(404, "NOT_FOUND", "Conversation not found.");
+    if (lockedConv.opted_out_at) throw httpError(409, "OPTED_OUT", "This number has opted out of SMS.");
+    const [[bizPending], [convPending]] = await Promise.all([
+      tx.select({ total: count() }).from(scheduledMessages)
+        .where(and(eq(scheduledMessages.businessId, input.businessId), eq(scheduledMessages.status, "pending"))),
+      tx.select({ total: count() }).from(scheduledMessages)
+        .where(and(
+          eq(scheduledMessages.businessId, input.businessId),
+          eq(scheduledMessages.conversationId, conversation.id),
+          eq(scheduledMessages.status, "pending"),
+        )),
+    ]);
+    if ((convPending?.total ?? 0) >= MAX_PENDING_SCHEDULED_PER_CONVERSATION) {
+      throw httpError(429, "SCHEDULE_LIMIT_REACHED", "This conversation already has too many pending scheduled messages.");
+    }
+    if ((bizPending?.total ?? 0) >= MAX_PENDING_SCHEDULED_PER_BUSINESS) {
+      throw httpError(429, "SCHEDULE_LIMIT_REACHED", "This workspace already has too many pending scheduled messages.");
+    }
+    const inserted = await tx.insert(scheduledMessages).values({
+      id: newId(),
+      businessId: input.businessId,
+      conversationId: conversation.id,
+      createdByUserId: input.user.id,
+      createdByName: input.user.name,
+      body,
+      attachmentIds: attachmentIds.length ? attachmentIds : null,
+      scheduledFor: input.scheduledFor,
+      status: "pending",
+      clientRequestId: newId(),
+      attempts: 0,
+      accountSid: config.accountSid,
+      createdAt: now,
+      updatedAt: now,
+    }).returning();
+    return inserted[0];
+  });
   if (!row) throw httpError(500, "SCHEDULE_FAILED", "Could not schedule this message.");
   return row;
 }
@@ -84,6 +122,9 @@ export async function updateScheduledMessage(input: {
   if (!Number.isFinite(input.scheduledFor.getTime())) throw httpError(400, "BAD_TIME", "Choose a valid send time.");
   if (input.scheduledFor.getTime() <= Date.now() + 30_000) {
     throw httpError(400, "TIME_IN_PAST", "Choose a send time at least a few seconds in the future.");
+  }
+  if (input.scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_HORIZON_MS) {
+    throw httpError(400, "TIME_TOO_FAR", "Choose a send time within the next 90 days.");
   }
   const db = await getDb();
   const [existing] = await db.select().from(scheduledMessages)
@@ -104,7 +145,11 @@ export async function updateScheduledMessage(input: {
   const now = new Date();
   const updated = await db.update(scheduledMessages)
     .set({ body, scheduledFor: input.scheduledFor, updatedByUserId: input.editorUserId ?? existing.updatedByUserId, updatedAt: now })
-    .where(and(eq(scheduledMessages.id, input.id), eq(scheduledMessages.status, "pending")))
+    .where(and(
+      eq(scheduledMessages.id, input.id),
+      eq(scheduledMessages.businessId, input.businessId),
+      eq(scheduledMessages.status, "pending"),
+    ))
     .returning();
   const row = updated[0];
   if (!row) throw httpError(409, "NOT_EDITABLE", "This message can no longer be edited.");
@@ -274,18 +319,19 @@ export async function processDueScheduledMessages(limit = 25): Promise<{ process
     processed++;
 
     // Authorization is rechecked at send time: if the creator was removed
-    // from the business after scheduling, the message must not deliver.
-    const [creator] = await db.select({ id: businessMemberships.id }).from(businessMemberships)
+    // from the business (or lost send_messages permission) after scheduling,
+    // the message must not deliver.
+    const [creator] = await db.select({ id: businessMemberships.id, role: businessMemberships.role }).from(businessMemberships)
       .where(and(
         eq(businessMemberships.businessId, row.businessId),
         eq(businessMemberships.userId, row.createdByUserId),
         eq(businessMemberships.status, "active"),
       )).limit(1);
-    if (!creator) {
+    if (!creator || !roleHasPermission(creator.role, "send_messages")) {
       await db.update(scheduledMessages).set({
         status: "cancelled",
         cancelledAt: new Date(),
-        lastError: "Creator is no longer a business member.",
+        lastError: creator ? "Creator no longer has permission to send messages." : "Creator is no longer a business member.",
         updatedAt: new Date(),
       }).where(eq(scheduledMessages.id, row.id));
       failed++;

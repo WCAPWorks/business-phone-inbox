@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   return withBusinessJson(request, async (user, access) => {
+    requirePermission(access, "view_conversations");
     const { id } = await context.params;
     const conversation = await getConversation(access.business.id, id);
     if (!conversation) return noStoreJson({ error: "Not found." }, 404);
@@ -29,6 +30,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   return withBusinessJson(request, async (_user, access) => {
+    requirePermission(access, "view_conversations");
     const { id } = await context.params;
     const conversation = await getConversation(access.business.id, id);
     if (!conversation) return noStoreJson({ error: "Not found." }, 404);

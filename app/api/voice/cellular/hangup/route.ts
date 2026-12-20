@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withBusinessJson } from "@/lib/api/guard";
+import { requirePermission } from "@/lib/business/permissions";
 import { noStoreJson } from "@/lib/security/origin";
 import { cancelCellularCall } from "@/lib/voice/cellular";
 
@@ -11,6 +12,7 @@ const bodySchema = z.object({
 
 export async function POST(request: Request) {
   return withBusinessJson(request, async (user, access) => {
+    requirePermission(access, "make_calls");
     let json: unknown;
     try {
       json = await request.json();

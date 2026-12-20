@@ -437,6 +437,7 @@ export async function discoverTwilioNumbers(
   const mapped: DiscoveredNumber[] = rawNumbers.map((n) => {
     const normalized = normalizeToE164(n.phoneNumber) ?? n.phoneNumber;
     const ownerBusinessId = byPhone.get(normalized);
+    const assignedToOtherWorkspace = Boolean(ownerBusinessId && ownerBusinessId !== businessId);
     const hasExternalSms = Boolean(
       (n.smsUrl && !isAppWebhook(n.smsUrl, expectedBase)) || n.smsApplicationSid,
     );
@@ -448,6 +449,28 @@ export async function discoverTwilioNumbers(
     const looksLikeStudioFlow = Boolean(
       /studio\.twilio\.com/i.test(n.voiceUrl ?? "") || /studio\.twilio\.com/i.test(n.smsUrl ?? ""),
     );
+    if (assignedToOtherWorkspace) {
+      // Never expose another workspace's webhook URLs, SIDs, or friendly labels.
+      return {
+        sid: n.sid,
+        phoneNumber: normalized,
+        friendlyName: null,
+        country: countryOf(normalized),
+        sms: Boolean(n.capabilities?.sms),
+        mms: Boolean(n.capabilities?.mms),
+        voice: Boolean(n.capabilities?.voice),
+        smsUrl: null,
+        smsApplicationSid: null,
+        voiceUrl: null,
+        voiceApplicationSid: null,
+        trunkSid: null,
+        assignedToCurrentWorkspace: false,
+        assignedToOtherWorkspace: true,
+        hasExternalSms: false,
+        hasExternalVoice: false,
+        looksLikeStudioFlow: false,
+      };
+    }
     return {
       sid: n.sid,
       phoneNumber: normalized,
@@ -462,7 +485,7 @@ export async function discoverTwilioNumbers(
       voiceApplicationSid: n.voiceApplicationSid ?? null,
       trunkSid: n.trunkSid ?? null,
       assignedToCurrentWorkspace: ownerBusinessId === businessId,
-      assignedToOtherWorkspace: Boolean(ownerBusinessId && ownerBusinessId !== businessId),
+      assignedToOtherWorkspace: false,
       hasExternalSms,
       hasExternalVoice,
       looksLikeStudioFlow,
@@ -983,6 +1006,25 @@ export async function applyProvisioningPlan(input: {
       }).where(eq(installationTelecomConfig.id, 1));
     }
 
+    // Re-check workspace ownership immediately before mutating Twilio webhooks
+    // so a race cannot hijack another workspace's number or SID.
+    const [phoneOwner] = await db
+      .select({ businessId: businessPhoneNumbers.businessId })
+      .from(businessPhoneNumbers)
+      .where(eq(businessPhoneNumbers.phoneE164, snapshot.phoneE164))
+      .limit(1);
+    if (phoneOwner && phoneOwner.businessId !== input.businessId) {
+      throw httpError(409, "PHONE_TAKEN", "That phone number is already assigned to another workspace in this app.");
+    }
+    const [sidOwner] = await db
+      .select({ businessId: businessPhoneNumbers.businessId })
+      .from(businessPhoneNumbers)
+      .where(eq(businessPhoneNumbers.twilioPhoneNumberSid, snapshot.twilioPhoneNumberSid))
+      .limit(1);
+    if (sidOwner && sidOwner.businessId !== input.businessId) {
+      throw httpError(409, "PHONE_TAKEN", "That Twilio phone number SID is already assigned to another workspace in this app.");
+    }
+
     // Step 3: Update ONLY explicitly requested phone number webhooks.
     const numberPatch: Record<string, string | null> = {};
     if (caps.sms) {
@@ -1104,7 +1146,7 @@ export async function applyProvisioningPlan(input: {
       recoveryHint: null,
     };
   } catch (error) {
-    if (error instanceof BusinessError && (error.code === "STALE_PLAN" || error.code === "CONFLICT_REQUIRES_CONFIRMATION")) {
+    if (error instanceof BusinessError && (error.code === "STALE_PLAN" || error.code === "CONFLICT_REQUIRES_CONFIRMATION" || error.code === "PHONE_TAKEN")) {
       await db.update(telecomProvisioningSnapshots).set({
         status: "failed",
         stepsLog,

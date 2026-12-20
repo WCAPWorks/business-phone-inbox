@@ -12,7 +12,14 @@ export class RateLimitError extends Error {
   }
 }
 
-async function reserve(kind: "send" | "voice-call" | "campaign-send", userId: string, conversationId: string, limits: number[]) {
+const RATE_LIMIT_SENTINEL_UUID = "00000000-0000-4000-8000-000000000000";
+
+async function reserve(
+  kind: "send" | "voice-call" | "voice-preflight" | "campaign-send" | "campaign-import" | "campaign-create",
+  userId: string,
+  conversationId: string,
+  limits: number[],
+) {
   const db = await getDb();
   const raw = await db.execute(sql`SELECT obp_reserve_rate_limit(${newId()}::uuid, ${userId}, ${conversationId}::uuid,
     ${kind}, ${limits[0]}::integer, ${limits[1]}::integer, ${limits[2]}::integer, ${limits[3]}::integer) AS reason`);
@@ -50,11 +57,89 @@ export async function assertVoiceRateLimit(userId: string, conversationId: strin
 export async function assertCampaignSendLimit(userId: string, campaignId: string) {
   const env = getEnv();
   const reason = await reserve("campaign-send", userId, campaignId, [
-    1_000_000, 1_000_000, 1_000_000, env.CAMPAIGN_MAX_SENDS_PER_DAY,
+    120, 1000, 120, env.CAMPAIGN_MAX_SENDS_PER_DAY,
   ]);
+  if (reason === "minute") {
+    throw new RateLimitError("Too many campaign messages sent in the last minute. Wait briefly and try again.");
+  }
+  if (reason === "hour") {
+    throw new RateLimitError("Hourly campaign send limit reached. Wait and try again.");
+  }
+  if (reason === "recipient") {
+    throw new RateLimitError("This campaign is sending too quickly. Wait briefly and try again.");
+  }
   if (reason === "day") {
     throw new RateLimitError("Daily campaign send limit reached. Remaining recipients were not sent.");
   }
+}
+
+export async function assertPreflightRateLimit(userId: string) {
+  const reason = await reserve("voice-preflight", userId, RATE_LIMIT_SENTINEL_UUID, [6, 20, 6, 100]);
+  if (reason) {
+    throw new RateLimitError("Too many call-quality tests. Wait a moment and try again.");
+  }
+}
+
+export async function assertCampaignImportRateLimit(userId: string, campaignId: string) {
+  const reason = await reserve("campaign-import", userId, campaignId, [10, 30, 10, 200]);
+  if (reason) {
+    throw new RateLimitError("Too many recipient imports. Wait a moment and try again.");
+  }
+}
+
+export async function assertCampaignCreateRateLimit(userId: string, businessId: string) {
+  const reason = await reserve("campaign-create", userId, businessId, [15, 60, 15, 300]);
+  if (reason) {
+    throw new RateLimitError("Too many campaigns created recently. Wait a moment and try again.");
+  }
+}
+
+const INSTALL_CLAIM_MAX_PER_USER = 5;
+const INSTALL_CLAIM_WINDOW_SQL = sql`interval '10 minutes'`;
+const INSTALL_CLAIM_IP_MAX_FAILURES = 5;
+const INSTALL_CLAIM_IP_MAX_BUCKETS = 1000;
+const INSTALL_CLAIM_IP_WINDOW_MS = 10 * 60 * 1000;
+const installClaimIpBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function isInstallClaimIpThrottled(request: Request): boolean {
+  const bucket = installClaimIpBuckets.get(extractClientIp(request));
+  return Boolean(bucket && bucket.count >= INSTALL_CLAIM_IP_MAX_FAILURES && bucket.resetAt > Date.now());
+}
+
+export function recordInstallClaimIpFailure(request: Request): void {
+  const key = extractClientIp(request);
+  const now = Date.now();
+  const bucket = installClaimIpBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    if (installClaimIpBuckets.size >= INSTALL_CLAIM_IP_MAX_BUCKETS) {
+      pruneMap(installClaimIpBuckets, now, INSTALL_CLAIM_IP_MAX_BUCKETS);
+    }
+    installClaimIpBuckets.set(key, { count: 1, resetAt: now + INSTALL_CLAIM_IP_WINDOW_MS });
+  } else {
+    bucket.count += 1;
+  }
+}
+
+export async function isInstallClaimRateLimited(userId: string): Promise<boolean> {
+  const db = await getDb();
+  const raw = await db.execute(sql`
+    SELECT count(*)::int AS user_count
+    FROM rate_limit_events
+    WHERE kind = 'install-claim-fail'
+      AND user_id = ${userId}
+      AND created_at > clock_timestamp() - ${INSTALL_CLAIM_WINDOW_SQL}
+  `);
+  const rows = (Array.isArray(raw) ? raw : (raw as unknown as { rows: Array<{ user_count: number }> }).rows) as Array<{ user_count: number }>;
+  const userCount = Number(rows[0]?.user_count ?? 0);
+  return userCount >= INSTALL_CLAIM_MAX_PER_USER;
+}
+
+export async function recordInstallClaimFailure(userId: string): Promise<void> {
+  const db = await getDb();
+  await db.execute(sql`
+    INSERT INTO rate_limit_events (id, user_id, conversation_id, kind, created_at)
+    VALUES (${newId()}::uuid, ${userId}, NULL, 'install-claim-fail', clock_timestamp())
+  `);
 }
 
 // In-memory fixed-window limiter for unauthenticated webhook endpoints. Runs
@@ -69,9 +154,14 @@ const WEBHOOK_MAX_BUCKETS = 5000;
 type WebhookBucket = { count: number; resetAt: number };
 const webhookBuckets = new Map<string, WebhookBucket>();
 
-function pruneWebhookBuckets(now: number) {
-  for (const [key, bucket] of webhookBuckets) {
-    if (bucket.resetAt <= now) webhookBuckets.delete(key);
+function pruneMap<T extends { resetAt: number }>(map: Map<string, T>, now: number, maxSize: number) {
+  for (const [key, bucket] of map) {
+    if (bucket.resetAt <= now) map.delete(key);
+  }
+  while (map.size >= maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
   }
 }
 
@@ -79,8 +169,8 @@ function checkWebhookBucket(key: string, max: number) {
   const now = Date.now();
   const bucket = webhookBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
+    if (webhookBuckets.size >= WEBHOOK_MAX_BUCKETS) pruneMap(webhookBuckets, now, WEBHOOK_MAX_BUCKETS);
     webhookBuckets.set(key, { count: 1, resetAt: now + WEBHOOK_WINDOW_MS });
-    if (webhookBuckets.size > WEBHOOK_MAX_BUCKETS) pruneWebhookBuckets(now);
     return;
   }
   bucket.count += 1;
@@ -89,10 +179,45 @@ function checkWebhookBucket(key: string, max: number) {
   }
 }
 
-export function webhookClientIp(request: Request) {
+const GENERIC_MAX_BUCKETS = 2000;
+const genericBuckets = new Map<string, WebhookBucket>();
+
+export function checkBoundedIpRateLimit(
+  namespace: string,
+  key: string,
+  max: number,
+  windowMs: number,
+): boolean {
+  const now = Date.now();
+  const bucketKey = `${namespace}:${key.slice(0, 128)}`;
+  const bucket = genericBuckets.get(bucketKey);
+  if (!bucket || bucket.resetAt <= now) {
+    if (genericBuckets.size >= GENERIC_MAX_BUCKETS) pruneMap(genericBuckets, now, GENERIC_MAX_BUCKETS);
+    genericBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= max;
+}
+
+export function extractClientIp(request: Request): string {
+  const direct =
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-vercel-forwarded-for")?.split(",").pop()?.trim() ||
+    request.headers.get("fly-client-ip")?.trim() ||
+    request.headers.get("x-real-ip")?.trim();
+  if (direct) return direct.slice(0, 64);
   const forwarded = request.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "unknown";
-  return ip.slice(0, 64);
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return rightmost.slice(0, 64);
+  }
+  return "unknown";
+}
+
+export function webhookClientIp(request: Request) {
+  return extractClientIp(request);
 }
 
 export function assertWebhookRateLimit(input: {
@@ -109,4 +234,10 @@ export function assertWebhookRateLimit(input: {
 
 export function resetWebhookRateLimitsForTests() {
   webhookBuckets.clear();
+}
+
+export function resetInMemoryRateLimitsForTests() {
+  webhookBuckets.clear();
+  genericBuckets.clear();
+  installClaimIpBuckets.clear();
 }

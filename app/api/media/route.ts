@@ -2,6 +2,7 @@ import { and, count, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { attachments, conversations } from "@/db/schema";
 import { withBusinessJson } from "@/lib/api/guard";
+import { requirePermission } from "@/lib/business/permissions";
 import { getDb } from "@/lib/db";
 import { newId } from "@/lib/crypto";
 import { pruneAbandonedAttachments } from "@/lib/media/server";
@@ -10,6 +11,7 @@ import { noStoreJson } from "@/lib/security/origin";
 
 export async function POST(request: Request) {
   return withBusinessJson(request, async (user, access) => {
+    requirePermission(access, "send_messages");
     const bytes = await readLimited(request.body, 1_400_000);
     let json: unknown;
     try { json = JSON.parse(bytes.toString("utf8")); } catch { return noStoreJson({ error: "Invalid upload." }, 400); }

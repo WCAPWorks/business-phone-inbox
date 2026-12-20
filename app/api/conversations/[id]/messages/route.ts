@@ -18,6 +18,7 @@ const deleteSchema = z
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   return withBusinessJson(request, async (user, access) => {
+    requirePermission(access, "view_conversations");
     const { id } = await context.params;
     const conversation = await getThreadState(access.business.id, id, user.id);
     if (!conversation) return noStoreJson({ error: "Not found." }, 404);

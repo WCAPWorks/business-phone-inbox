@@ -17,7 +17,12 @@ import { canTransitionCampaign, type CampaignStatus } from "@/lib/campaigns/type
 import { logInfo, logWarn } from "@/lib/logging";
 import { destinationRejection, normalizeToE164, phonesMatch } from "@/lib/phone";
 import { estimateSegments } from "@/lib/twilio/segmentation";
-import { assertSendRateLimit, RateLimitError } from "@/lib/security/rate-limit";
+import {
+  assertCampaignCreateRateLimit,
+  assertCampaignImportRateLimit,
+  assertSendRateLimit,
+  RateLimitError,
+} from "@/lib/security/rate-limit";
 
 export function campaignError(code: string, message: string, status = 400) {
   return Object.assign(new Error(message), { code, status });
@@ -121,6 +126,12 @@ export async function createCampaign(input: {
   }
   const offerExpiresAt = input.offerExpiryDate ? endOfDayInTz(input.offerExpiryDate, timezone) : null;
   if (offerExpiresAt && offerExpiresAt.getTime() <= Date.now()) throw campaignError("ALREADY_EXPIRED", "Offer expiry is in the past.");
+  try {
+    await assertCampaignCreateRateLimit(input.actor.id, input.businessId);
+  } catch (error) {
+    if (error instanceof RateLimitError) throw campaignError("RATE_LIMIT", error.message, 429);
+    throw error;
+  }
   const db = await getDb();
   const [business] = await db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1);
   const now = new Date();
@@ -160,7 +171,8 @@ export async function listCampaigns(businessId: string) {
   return withCounts;
 }
 
-export async function recipientCounts(campaignId: string) {
+export async function recipientCounts(campaignId: string, businessId?: string) {
+  if (businessId) await getCampaignOrThrow(campaignId, businessId);
   const db = await getDb();
   const raw = await db.execute(sql`
     SELECT eligibility, send_status, COUNT(*)::int AS n
@@ -357,6 +369,10 @@ export async function invalidateApproval(campaignId: string, actor: { id: string
       approvedAt: null,
       complianceConfirmedBy: null,
       complianceConfirmedAt: null,
+      testSendStatus: null,
+      testSendAt: null,
+      testSendTo: null,
+      testSendSid: null,
       manifestHash: null,
       manifestFrozenAt: null,
       updatedAt: new Date(),
@@ -384,6 +400,12 @@ export async function importRecipients(input: {
   }
   if (isCampaignExpired(campaign)) throw campaignError("EXPIRED", "Campaign offer has expired.");
   if (input.csvText.length > IMPORT_MAX_CHARS) throw campaignError("FILE_TOO_LARGE", "File exceeds 512KB.");
+  try {
+    await assertCampaignImportRateLimit(input.actor.id, input.campaignId);
+  } catch (error) {
+    if (error instanceof RateLimitError) throw campaignError("RATE_LIMIT", error.message, 429);
+    throw error;
+  }
   const db = await getDb();
   const touched = await db
     .select({ id: campaignRecipients.id })
@@ -410,8 +432,8 @@ export async function importRecipients(input: {
     throw campaignError("NO_VALID_ROWS", first ? `Import rejected: ${first.error}` : "Import has no valid rows.");
   }
 
-  // Replace the draft list wholesale: no merges, no residue from older files.
-  await db.delete(campaignRecipients).where(eq(campaignRecipients.campaignId, input.campaignId));
+  // Replace the draft list wholesale inside a locked transaction so a
+  // concurrent approval or send start cannot be overwritten mid-import.
   const now = new Date();
   const rows = validated.recipients.map((r) => ({
     id: newId(),
@@ -436,34 +458,62 @@ export async function importRecipients(input: {
     createdAt: now,
     updatedAt: now,
   }));
-  for (let i = 0; i < rows.length; i += 250) {
-    await db.insert(campaignRecipients).values(rows.slice(i, i + 250));
-  }
-  await db.insert(campaignImports).values({
-    id: newId(),
-    campaignId: input.campaignId,
-    checksum,
-    filename: input.filename.slice(0, 200),
-    rowCount: validated.stats.rowCount,
-    acceptedCount: validated.stats.acceptedCount,
-    reviewCount: validated.stats.reviewCount,
-    excludedCount: validated.stats.excludedCount,
-    duplicateCount: validated.stats.duplicateCount,
-    suppressedCount: validated.stats.suppressedCount,
-    invalidCount: validated.stats.invalidCount,
-    issues: validated.issues.length > 0 ? validated.issues : null,
-    createdBy: input.actor.email,
-    createdAt: now,
+  await db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ status: campaigns.status })
+      .from(campaigns)
+      .where(eq(campaigns.id, input.campaignId))
+      .for("update")
+      .limit(1);
+    if (!locked || (locked.status !== "draft" && locked.status !== "review")) {
+      throw campaignError("IMPORT_LOCKED", "Imports are only allowed in draft or review. Send the campaign back to draft first.");
+    }
+    const lockedTouched = await tx
+      .select({ id: campaignRecipients.id })
+      .from(campaignRecipients)
+      .where(and(eq(campaignRecipients.campaignId, input.campaignId), sql`${campaignRecipients.sendStatus} <> 'pending'`))
+      .limit(1);
+    if (lockedTouched.length > 0) {
+      throw campaignError("IMPORT_LOCKED", "Recipients have already been sent. Imports are locked.");
+    }
+    const [lockedDup] = await tx
+      .select({ id: campaignImports.id })
+      .from(campaignImports)
+      .where(and(eq(campaignImports.campaignId, input.campaignId), eq(campaignImports.checksum, checksum)))
+      .limit(1);
+    if (lockedDup) {
+      throw campaignError("DUPLICATE_IMPORT", "This exact file was already imported for this campaign.");
+    }
+    await tx.delete(campaignRecipients).where(eq(campaignRecipients.campaignId, input.campaignId));
+    for (let i = 0; i < rows.length; i += 250) {
+      await tx.insert(campaignRecipients).values(rows.slice(i, i + 250));
+    }
+    await tx.insert(campaignImports).values({
+      id: newId(),
+      campaignId: input.campaignId,
+      checksum,
+      filename: input.filename.slice(0, 200),
+      rowCount: validated.stats.rowCount,
+      acceptedCount: validated.stats.acceptedCount,
+      reviewCount: validated.stats.reviewCount,
+      excludedCount: validated.stats.excludedCount,
+      duplicateCount: validated.stats.duplicateCount,
+      suppressedCount: validated.stats.suppressedCount,
+      invalidCount: validated.stats.invalidCount,
+      issues: validated.issues.length > 0 ? validated.issues : null,
+      createdBy: input.actor.email,
+      createdAt: now,
+    });
+    await tx
+      .update(campaigns)
+      .set({
+        importChecksum: checksum,
+        importFilename: input.filename.slice(0, 200),
+        sourceRowCount: validated.stats.rowCount,
+        updatedAt: now,
+      })
+      .where(eq(campaigns.id, input.campaignId));
   });
-  await db
-    .update(campaigns)
-    .set({
-      importChecksum: checksum,
-      importFilename: input.filename.slice(0, 200),
-      sourceRowCount: validated.stats.rowCount,
-      updatedAt: now,
-    })
-    .where(eq(campaigns.id, input.campaignId));
   await writeCampaignAudit({
     userId: input.actor.id,
     action: "campaign.import",
@@ -503,10 +553,14 @@ export async function computeManifestHash(campaignId: string) {
 export async function approveCampaign(campaignId: string, actor: { id: string; email: string }) {
   const campaign = await getCampaignOrThrow(campaignId);
   if (campaign.status !== "review") throw campaignError("BAD_TRANSITION", "Only campaigns in review can be approved.");
-  // Separation of duties: the creator may not approve their own campaign
-  // when another active member could approve it instead. Solo-operator
-  // businesses (sole approve-capable member) keep the self-approval path.
-  if (campaign.createdBy && campaign.createdBy.toLowerCase() === actor.email.toLowerCase()) {
+  // Separation of duties: neither the creator nor the latest importer may
+  // approve the campaign when another active member could approve it instead.
+  // Solo-operator businesses (sole approve-capable member) keep self-approval.
+  const latest = await latestImport(campaignId);
+  const actorEmail = actor.email.toLowerCase();
+  const isCreator = Boolean(campaign.createdBy && campaign.createdBy.toLowerCase() === actorEmail);
+  const isLatestImporter = Boolean(latest?.createdBy && latest.createdBy.toLowerCase() === actorEmail);
+  if (isCreator || isLatestImporter) {
     const approvers = await (await getDb())
       .select({ role: businessMemberships.role, userId: businessMemberships.userId })
       .from(businessMemberships)
@@ -515,7 +569,13 @@ export async function approveCampaign(campaignId: string, actor: { id: string; e
       (m) => m.userId !== actor.id && roleHasPermission(m.role, "approve_campaigns"),
     );
     if (othersCanApprove) {
-      throw campaignError("SELF_APPROVAL", "The person who created a campaign cannot approve it when another approver is available.", 403);
+      throw campaignError(
+        "SELF_APPROVAL",
+        isLatestImporter && !isCreator
+          ? "The person who imported this recipient list cannot approve it when another approver is available."
+          : "The person who created a campaign cannot approve it when another approver is available.",
+        403,
+      );
     }
   }
   if (isCampaignExpired(campaign)) throw campaignError("EXPIRED", "Campaign offer has expired.");
@@ -627,6 +687,7 @@ export async function transitionCampaign(
 
 export async function listRecipients(input: {
   campaignId: string;
+  businessId?: string;
   eligibility?: string;
   cohort?: string;
   sendStatus?: string;
@@ -634,7 +695,7 @@ export async function listRecipients(input: {
   page?: number;
   pageSize?: number;
 }) {
-  const campaign = await getCampaignOrThrow(input.campaignId);
+  const campaign = await getCampaignOrThrow(input.campaignId, input.businessId);
   const db = await getDb();
   const page = Math.max(1, input.page ?? 1);
   const pageSize = Math.min(250, Math.max(1, input.pageSize ?? 100));
@@ -679,7 +740,8 @@ export async function listRecipients(input: {
   return { items, page, pageSize, hasMore };
 }
 
-export async function latestImport(campaignId: string) {
+export async function latestImport(campaignId: string, businessId?: string) {
+  if (businessId) await getCampaignOrThrow(campaignId, businessId);
   const db = await getDb();
   const [row] = await db
     .select()
@@ -702,7 +764,7 @@ export async function testSendCampaign(input: {
   templateKey?: string;
   actor: { id: string; email: string; name: string };
 }) {
-  const { getSmsProvider } = await import("@/lib/twilio/get-provider");
+  const { getSmsProviderAsync } = await import("@/lib/twilio/get-provider");
   const { webhookUrl } = await import("@/lib/twilio/validate");
   const campaign = await getCampaignOrThrow(input.campaignId);
   if (campaign.status !== "approved" && campaign.status !== "paused" && campaign.status !== "sending") {
@@ -733,7 +795,7 @@ export async function testSendCampaign(input: {
     if (error instanceof RateLimitError) throw campaignError("RATE_LIMIT", error.message, 429);
     throw error;
   }
-  const provider = getSmsProvider();
+  const provider = await getSmsProviderAsync();
   const result = await provider.send({
     to,
     from: fromPhone.phoneE164,

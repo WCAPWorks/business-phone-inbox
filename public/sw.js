@@ -1,7 +1,7 @@
 /* Business Phone Inbox service worker.
  * Caches only the static app shell. Never caches /api, HTML, or message data.
  */
-const SHELL = "obp-shell-v4";
+const SHELL = "obp-shell-v5";
 const PRECACHE = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -44,27 +44,26 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
   if (request.method !== "GET") return;
+  if (request.headers.has("authorization")) return;
   if (request.mode === "navigate" || (request.headers.get("accept") || "").includes("text/html")) {
     return;
   }
-  const dest = request.destination;
   const isStatic =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
-    url.pathname === "/apple-touch-icon.png" ||
-    url.pathname === "/favicon.png" ||
-    url.pathname === "/favicon.svg" ||
-    url.pathname === "/favicon.ico" ||
-    dest === "image" ||
-    dest === "style" ||
-    dest === "script" ||
-    dest === "font";
+    PRECACHE.includes(url.pathname);
   if (!isStatic) return;
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        if (response.ok && response.type === "basic") {
+        const cacheControl = response.headers.get("cache-control") || "";
+        if (
+          response.ok &&
+          response.type === "basic" &&
+          !response.headers.has("set-cookie") &&
+          !/\b(no-store|private)\b/i.test(cacheControl)
+        ) {
           const copy = response.clone();
           caches.open(SHELL).then((cache) => cache.put(request, copy));
         }
@@ -94,23 +93,34 @@ self.addEventListener("push", (event) => {
           /* unsupported */
         }
       }
+      const safeUrl = safeNotificationUrl(payload.url);
+      const safeConversationId =
+        typeof payload.conversationId === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.conversationId)
+          ? payload.conversationId
+          : null;
       await self.registration.showNotification(payload.title || "Business Phone Inbox", {
         body: payload.body,
         icon: "/icons/icon-192.png",
         badge: "/icons/badge-96.png",
         tag: payload.tag || undefined,
-        data: { url: safeNotificationUrl(payload.url) },
+        data: { url: safeUrl },
       });
       // Cross-device sync: wake any open inbox/thread so new arrivals render
       // immediately instead of waiting for the next poll.
       try {
         const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         for (const client of clients) {
+          try {
+            if (new URL(client.url).origin !== self.location.origin) continue;
+          } catch {
+            continue;
+          }
           client.postMessage({
             type: "obp:push",
             kind: payload.kind || "inbound",
-            conversationId: payload.conversationId || null,
-            url: payload.url || "/",
+            conversationId: safeConversationId,
+            url: safeUrl,
           });
         }
       } catch {
@@ -123,7 +133,7 @@ self.addEventListener("push", (event) => {
 function safeNotificationUrl(value) {
   try {
     const url = new URL(value || "/", self.location.origin);
-    return url.origin === self.location.origin && /^\/w\/[^/]+\/c\/[^/]+$/.test(url.pathname)
+    return url.origin === self.location.origin && /^\/w\/[a-z0-9-]+\/(?:c\/[0-9a-f-]+|voicemails)$/i.test(url.pathname)
       ? url.pathname : "/";
   } catch { return "/"; }
 }

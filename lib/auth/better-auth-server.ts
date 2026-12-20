@@ -4,6 +4,7 @@ import { passkey } from "@better-auth/passkey";
 import { eq } from "drizzle-orm";
 import { twoFactor } from "better-auth/plugins";
 import { authSchema } from "@/db/schema";
+import { revokeAllMobileSessions } from "@/lib/auth/mobile";
 import { APP_NAME } from "@/lib/constants";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
@@ -67,6 +68,11 @@ export function createBetterAuth(db: Awaited<ReturnType<typeof getDb>>) {
           await db.delete(authSchema.session).where(eq(authSchema.session.userId, user.id));
         } catch {
           // Session rows may not exist yet on pre-0013 databases.
+        }
+        try {
+          await revokeAllMobileSessions(user.id);
+        } catch {
+          // Mobile session table may not exist on older databases.
         }
       },
     },

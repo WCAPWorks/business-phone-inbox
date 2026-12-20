@@ -2271,14 +2271,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fenv@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fenv@16.5.3",
       "name": "@next/env",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fenv@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fenv@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/env/-/env-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/env/-/env-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2289,14 +2289,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Feslint-plugin-next@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Feslint-plugin-next@16.5.3",
       "name": "@next/eslint-plugin-next",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Feslint-plugin-next@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Feslint-plugin-next@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/eslint-plugin-next/-/eslint-plugin-next-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/eslint-plugin-next/-/eslint-plugin-next-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2541,14 +2541,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-darwin-arm64@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-darwin-arm64@16.5.3",
       "name": "@next/swc-darwin-arm64",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-darwin-arm64@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-darwin-arm64@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2559,14 +2559,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-darwin-x64@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-darwin-x64@16.5.3",
       "name": "@next/swc-darwin-x64",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-darwin-x64@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-darwin-x64@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2577,14 +2577,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-linux-arm64-gnu@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-linux-arm64-gnu@16.5.3",
       "name": "@next/swc-linux-arm64-gnu",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-linux-arm64-gnu@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-linux-arm64-gnu@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2595,14 +2595,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-linux-arm64-musl@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-linux-arm64-musl@16.5.3",
       "name": "@next/swc-linux-arm64-musl",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-linux-arm64-musl@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-linux-arm64-musl@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2613,14 +2613,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-linux-x64-gnu@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-linux-x64-gnu@16.5.3",
       "name": "@next/swc-linux-x64-gnu",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-linux-x64-gnu@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-linux-x64-gnu@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2631,14 +2631,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-linux-x64-musl@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-linux-x64-musl@16.5.3",
       "name": "@next/swc-linux-x64-musl",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-linux-x64-musl@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-linux-x64-musl@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2649,14 +2649,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-win32-arm64-msvc@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-win32-arm64-msvc@16.5.3",
       "name": "@next/swc-win32-arm64-msvc",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-win32-arm64-msvc@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-win32-arm64-msvc@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -2667,14 +2667,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/@next%2Fswc-win32-x64-msvc@16.5.1",
+      "bom-ref": "pkg:npm/@next%2Fswc-win32-x64-msvc@16.5.3",
       "name": "@next/swc-win32-x64-msvc",
-      "version": "16.5.1",
-      "purl": "pkg:npm/@next%2Fswc-win32-x64-msvc@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/@next%2Fswc-win32-x64-msvc@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -5139,14 +5139,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/axios@1.20.0",
+      "bom-ref": "pkg:npm/axios@1.22.0",
       "name": "axios",
-      "version": "1.20.0",
-      "purl": "pkg:npm/axios@1.20.0",
+      "version": "1.22.0",
+      "purl": "pkg:npm/axios@1.22.0",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/axios/-/axios-1.20.0.tgz"
+          "url": "https://registry.npmjs.org/axios/-/axios-1.22.0.tgz"
         }
       ],
       "licenses": [
@@ -6381,14 +6381,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/eslint-config-next@16.5.1",
+      "bom-ref": "pkg:npm/eslint-config-next@16.5.3",
       "name": "eslint-config-next",
-      "version": "16.5.1",
-      "purl": "pkg:npm/eslint-config-next@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/eslint-config-next@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/eslint-config-next/-/eslint-config-next-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/eslint-config-next/-/eslint-config-next-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -6867,14 +6867,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/fastq@1.20.3",
+      "bom-ref": "pkg:npm/fastq@1.20.5",
       "name": "fastq",
-      "version": "1.20.3",
-      "purl": "pkg:npm/fastq@1.20.3",
+      "version": "1.20.5",
+      "purl": "pkg:npm/fastq@1.20.5",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/fastq/-/fastq-1.20.3.tgz"
+          "url": "https://registry.npmjs.org/fastq/-/fastq-1.20.5.tgz"
         }
       ],
       "licenses": [
@@ -9135,14 +9135,14 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/next@16.5.1",
+      "bom-ref": "pkg:npm/next@16.5.3",
       "name": "next",
-      "version": "16.5.1",
-      "purl": "pkg:npm/next@16.5.1",
+      "version": "16.5.3",
+      "purl": "pkg:npm/next@16.5.3",
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/next/-/next-16.5.1.tgz"
+          "url": "https://registry.npmjs.org/next/-/next-16.5.3.tgz"
         }
       ],
       "licenses": [
@@ -9863,24 +9863,6 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/proxy-agent-negotiate/-/proxy-agent-negotiate-1.1.0.tgz"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/proxy-from-env@2.1.0",
-      "name": "proxy-from-env",
-      "version": "2.1.0",
-      "purl": "pkg:npm/proxy-from-env@2.1.0",
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/proxy-from-env/-/proxy-from-env-2.1.0.tgz"
         }
       ],
       "licenses": [

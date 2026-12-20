@@ -18,17 +18,10 @@ const schema = z.object({
   backupCode: z.string().trim().min(4).max(64).optional(),
 });
 
-const reauthBuckets = new Map<string, { count: number; resetAt: number }>();
+import { checkBoundedIpRateLimit } from "@/lib/security/rate-limit";
 
 function checkReauthLimit(userId: string): boolean {
-  const now = Date.now();
-  const bucket = reauthBuckets.get(userId);
-  if (!bucket || bucket.resetAt <= now) {
-    reauthBuckets.set(userId, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  bucket.count += 1;
-  return bucket.count <= 8;
+  return checkBoundedIpRateLimit("reauth", userId, 8, 60_000);
 }
 
 async function getUserAuthCapabilities(userId: string) {

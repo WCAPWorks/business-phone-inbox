@@ -4,6 +4,12 @@ import { getAppSession } from "@/lib/auth/session";
 import { claimInstallation } from "@/lib/install/bootstrap";
 import { logWarn } from "@/lib/logging";
 import { assertJsonContentType, assertMutationOrigin, noStoreJson } from "@/lib/security/origin";
+import {
+  isInstallClaimIpThrottled,
+  isInstallClaimRateLimited,
+  recordInstallClaimFailure,
+  recordInstallClaimIpFailure,
+} from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -23,46 +29,22 @@ const bodySchema = z.object({
  * and the claim is single-use. See lib/install/bootstrap.ts.
  */
 // Failed-attempt throttle: the install token is the only barrier before
-// first claim, and sign-up is open, so guesses must be slowed. In-memory
-// per-IP buckets (single-instance installs covered; multi-replica
-// deployments should also rate-limit at the edge).
-const failureBuckets = new Map<string, { count: number; resetAt: number }>();
-const MAX_FAILURES = 5;
-const WINDOW_MS = 10 * 60 * 1000;
-
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip") || "unknown";
-}
-
-function claimThrottled(request: Request): boolean {
-  const bucket = failureBuckets.get(clientIp(request));
-  return Boolean(bucket && bucket.count >= MAX_FAILURES && bucket.resetAt > Date.now());
-}
-
-function recordClaimFailure(request: Request) {
-  const key = clientIp(request);
-  const now = Date.now();
-  const bucket = failureBuckets.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    failureBuckets.set(key, { count: 1, resetAt: now + WINDOW_MS });
-  } else {
-    bucket.count += 1;
-  }
-  if (failureBuckets.size > 1000) {
-    for (const [k, v] of failureBuckets) if (v.resetAt <= now) failureBuckets.delete(k);
-  }
-}
-
+// first claim, and sign-up is open, so guesses must be slowed. Per-IP
+// in-memory buckets plus per-user Postgres failure counts (no global lockout).
 export async function POST(request: Request) {
+  let authedUserId: string | null = null;
   try {
     assertMutationOrigin(request);
     assertJsonContentType(request);
-    if (claimThrottled(request)) {
+    if (isInstallClaimIpThrottled(request)) {
       return noStoreJson({ error: "Too many setup attempts. Wait a few minutes and try again.", code: "RATE_LIMITED" }, 429);
     }
     const session = await getAppSession();
     if (!session) return noStoreJson({ error: "Sign in required.", code: "UNAUTHENTICATED" }, 401);
+    authedUserId = session.user.id;
+    if (await isInstallClaimRateLimited(authedUserId)) {
+      return noStoreJson({ error: "Too many setup attempts. Wait a few minutes and try again.", code: "RATE_LIMITED" }, 429);
+    }
     let json: unknown;
     try {
       json = await request.json();
@@ -83,7 +65,12 @@ export async function POST(request: Request) {
     return noStoreJson({ ok: true, slug: result.slug, businessId: result.businessId });
   } catch (error) {
     const status = (error as { status?: number }).status ?? 500;
-    if (status === 401) recordClaimFailure(request);
+    if (status === 401) {
+      recordInstallClaimIpFailure(request);
+      if (authedUserId) {
+        await recordInstallClaimFailure(authedUserId).catch(() => undefined);
+      }
+    }
     const code = (error as { code?: string }).code;
     // Never log the submitted token.
     if (status >= 500) logWarn("install.claim_failed", { status, code });

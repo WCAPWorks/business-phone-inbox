@@ -32,8 +32,11 @@ def main():
             start = time.perf_counter()
             with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
                 results = list(pool.map(reserve, range(20)))
-            assert results.count("admitted") == 2, results
-            assert sql("SELECT count(*) FROM rate_limit_events WHERE user_id='concurrent'") == "2"
+            if results.count("admitted") != 2:
+                raise RuntimeError(f"Expected 2 admitted rate-limit reservations, got: {results}")
+            remaining = sql("SELECT count(*) FROM rate_limit_events WHERE user_id='concurrent'")
+            if remaining != "2":
+                raise RuntimeError(f"Expected 2 persisted rate-limit events, got: {remaining}")
             campaign = str(uuid.uuid4())
             # A draft synthetic ledger is sufficient to exercise claimNextRecipient;
             # no provider or approval/send workflow is invoked by a claim.
@@ -48,7 +51,8 @@ def main():
                 return result.split("|",1)[0] if result else None
             with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
                 claimed = [value for value in pool.map(take, range(20)) if value]
-            assert len(claimed) == 10 and len(set(claimed)) == 10, claimed
+            if len(claimed) != 10 or len(set(claimed)) != 10:
+                raise RuntimeError(f"Expected 10 unique campaign claims, got: {claimed}")
             sql(f"INSERT INTO conversations(id,business_id,remote_phone_e164,last_message_at,created_at,updated_at) SELECT gen_random_uuid(),'{business}','+1800' || lpad(i::text,7,'0'), now()-make_interval(mins => i),now(),now() FROM generate_series(1,2000) AS i")
             sql("ANALYZE conversations")
             plan_sql = f"SELECT c.id,c.remote_phone_e164,c.last_message_at,c.updated_at,r.last_read_at FROM conversations c LEFT JOIN conversation_reads r ON r.conversation_id=c.id AND r.user_id='synthetic' WHERE c.business_id='{business}' ORDER BY c.last_message_at DESC,c.updated_at DESC,c.id DESC LIMIT 101"

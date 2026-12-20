@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withBusinessJson } from "@/lib/api/guard";
+import { requireInstallationTelecomAdmin } from "@/lib/business/access";
 import { requirePermission } from "@/lib/business/permissions";
 import { requireRecentAdminAuth } from "@/lib/security/admin-reauth";
 import { noStoreJson } from "@/lib/security/origin";
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   return withBusinessJson(request, async (user, access) => {
-    requirePermission(access, "configure_telecom");
+    await requireInstallationTelecomAdmin(user.id, access);
     await requireRecentAdminAuth(request, user);
     let json: unknown;
     try {
@@ -90,7 +91,7 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   return withBusinessJson(request, async (user, access) => {
-    requirePermission(access, "configure_telecom");
+    await requireInstallationTelecomAdmin(user.id, access);
     await requireRecentAdminAuth(request, user);
     return noStoreJson(await disconnectAppTwilioAccount({ businessId: access.business.id, actorUserId: user.id }));
   });

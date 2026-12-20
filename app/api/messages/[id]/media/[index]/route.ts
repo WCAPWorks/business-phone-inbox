@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { attachments, messages } from "@/db/schema";
 import { withBusinessJson } from "@/lib/api/guard";
+import { requirePermission } from "@/lib/business/permissions";
 import { getDb } from "@/lib/db";
 import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { imageResponse } from "@/lib/media/server";
@@ -37,6 +38,7 @@ async function fetchTwilioMediaContent(url: string, auth: string): Promise<Respo
 
 export async function GET(request: Request, context: { params: Promise<{ id: string; index: string }> }) {
   return withBusinessJson(request, async (_user, access) => {
+    requirePermission(access, "view_conversations");
     const { id, index } = await context.params;
     if (!/^[a-f0-9-]{36}$/i.test(id) || !/^[0-9]$/.test(index)) return noStoreJson({ error: "Not found." }, 404);
     const db = await getDb();

@@ -88,7 +88,7 @@ describe("database efficiency without semantic changes", () => {
   });
 
   it("never reprovisions a claimed invite after revocation, but claims new invites promptly", async () => {
-    const businessId = await workspace(); const db = await getDb(); const user = { id: newId(), email: `${newId()}@example.test` };
+    const businessId = await workspace(); const db = await getDb(); const user = { id: newId(), email: `${newId()}@example.test`, emailVerified: true };
     await db.insert(businessMembershipInvites).values({ id: newId(), businessId, email: user.email, role: "sales", createdAt: at });
     await provisionUserAccess(user);
     expect((await requireBusinessMembership({ userId: user.id, businessId })).membership.role).toBe("sales");

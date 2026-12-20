@@ -1,4 +1,5 @@
 import { getEnv } from "@/lib/env";
+import { assertPreflightRateLimit, RateLimitError } from "@/lib/security/rate-limit";
 import { getRuntimeTelecomConfig, isRuntimeVoiceConfigured } from "@/lib/twilio/runtime-config";
 import { buildVoiceAccessToken, voiceIdentityForUser } from "@/lib/voice/token";
 
@@ -44,6 +45,14 @@ export async function mintPreflightToken(user: { id: string; email: string }): P
       code: "PREFLIGHT_MISCONFIGURED",
       status: 503,
     };
+  }
+  try {
+    await assertPreflightRateLimit(user.id);
+  } catch (error) {
+    if (error instanceof RateLimitError) {
+      return { ok: false, error: error.message, code: "RATE_LIMIT", status: 429 };
+    }
+    throw error;
   }
   const ttlSeconds = Math.min(env.TWILIO_VOICE_TOKEN_TTL_SECONDS, 600);
   return {

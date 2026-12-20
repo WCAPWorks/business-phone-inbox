@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { installationState } from "@/db/schema";
 import { withBusinessJson } from "@/lib/api/guard";
+import { requireInstallationTelecomAdmin } from "@/lib/business/access";
 import { requirePermission } from "@/lib/business/permissions";
 import { getDb } from "@/lib/db";
 import { noStoreJson } from "@/lib/security/origin";
@@ -34,8 +35,8 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  return withBusinessJson(request, async (_user, access) => {
-    requirePermission(access, "configure_telecom");
+  return withBusinessJson(request, async (user, access) => {
+    await requireInstallationTelecomAdmin(user.id, access);
     let json: unknown;
     try {
       json = await request.json();

@@ -31,7 +31,7 @@ describe("background and closed PWA worker", () => {
     expect(w.setAppBadge).toHaveBeenCalledWith(5);
   });
   it("also shows notifications when a window is open and signals refresh", async () => {
-    const postMessage = vi.fn(); const w = worker("account-a", [{ postMessage }]); await w.push(payload);
+    const postMessage = vi.fn(); const w = worker("account-a", [{ url: "https://messages.test/w/works/inbox", postMessage }]); await w.push(payload);
     expect(w.showNotification).toHaveBeenCalledTimes(1); expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: "obp:push", url: payload.url }));
   });
   it.each(["account-b", ""])("suppresses queued pushes after account switch or logout (%s)", async (owner) => {

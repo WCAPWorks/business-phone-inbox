@@ -18,6 +18,7 @@ import { assertSendableBody, hashBody } from "@/lib/campaigns/render";
 import { isSuppressed, suppressPhone } from "@/lib/campaigns/suppression";
 import { syncContactForConversation } from "@/lib/contacts/service";
 import { logInfo, logWarn } from "@/lib/logging";
+import { destinationRejection, phonesMatch } from "@/lib/phone";
 import { previewText } from "@/lib/time";
 import { getSmsProviderAsync } from "@/lib/twilio/get-provider";
 import { assertCampaignSendLimit, RateLimitError } from "@/lib/security/rate-limit";
@@ -230,6 +231,21 @@ export async function sendOneRecipient(input: {
   assertSendableBody(row.renderedBody);
   const campaign = await getCampaignOrThrow(input.campaignId);
   const fromPhone = await requireSmsPhone(campaign.businessId);
+  if (phonesMatch(row.phoneE164, fromPhone.phoneE164)) {
+    await db
+      .update(campaignRecipients)
+      .set({ sendStatus: "failed", twilioErrorCode: "SELF_NUMBER", twilioErrorDetail: "Recipient matches the sending number.", failedAt: new Date(), updatedAt: new Date() })
+      .where(eq(campaignRecipients.id, row.id));
+    return "failed";
+  }
+  const destError = destinationRejection(row.phoneE164);
+  if (destError) {
+    await db
+      .update(campaignRecipients)
+      .set({ sendStatus: "failed", twilioErrorCode: "DESTINATION_NOT_ALLOWED", twilioErrorDetail: destError.slice(0, 500), failedAt: new Date(), updatedAt: new Date() })
+      .where(eq(campaignRecipients.id, row.id));
+    return "failed";
+  }
   if (await isSuppressed(campaign.businessId, row.phoneE164)) {
     await db
       .update(campaignRecipients)
@@ -304,22 +320,31 @@ export async function sendOneRecipient(input: {
 
 export type LiveGate = { ok: boolean; code: string; detail: string };
 
-export async function checkLiveGates(campaignId: string): Promise<LiveGate[]> {
-  const campaign = await getCampaignOrThrow(campaignId);
+export async function checkLiveGates(campaignId: string, businessId?: string): Promise<LiveGate[]> {
+  const campaign = await getCampaignOrThrow(campaignId, businessId);
   const env = getEnv();
-  const counts = await recipientCounts(campaignId);
+  const counts = await recipientCounts(campaignId, businessId);
   const gates: LiveGate[] = [];
   const push = (ok: boolean, code: string, detail: string) => gates.push({ ok, code, detail });
   push(campaign.status === "approved" || campaign.status === "sending" || campaign.status === "paused", "STATUS", "Campaign must be approved.");
   push(Boolean(campaign.approvedAt), "APPROVED", "Campaign must be approved.");
   push(Boolean(campaign.manifestHash), "MANIFEST", "Recipient manifest must be frozen.");
   push(
-    Boolean(campaign.complianceConfirmedAt && campaign.approvedAt),
+    Boolean(
+      campaign.complianceConfirmedAt &&
+      campaign.approvedAt &&
+      campaign.complianceConfirmedAt.getTime() >= campaign.approvedAt.getTime(),
+    ),
     "COMPLIANCE",
     "Compliance confirmation must be completed after approval.",
   );
   push(
-    campaign.testSendStatus === "sent" && Boolean(campaign.testSendAt && campaign.approvedAt),
+    campaign.testSendStatus === "sent" &&
+    Boolean(
+      campaign.testSendAt &&
+      campaign.approvedAt &&
+      campaign.testSendAt.getTime() >= campaign.approvedAt.getTime(),
+    ),
     "TEST_SEND",
     "At least one successful test send must occur after approval.",
   );
@@ -335,14 +360,20 @@ export function gateBlockers(gates: LiveGate[]) {
   return gates.filter((g) => !g.ok && g.code !== "REVIEW_INFO");
 }
 
-export async function pendingSendCount(campaignId: string) {
+export async function pendingSendCount(campaignId: string, businessId?: string) {
+  if (businessId) await getCampaignOrThrow(campaignId, businessId);
   const db = await getDb();
   const raw = await db.execute(sql`
     SELECT COUNT(*)::int AS n FROM campaign_recipients
-    WHERE campaign_id = ${campaignId} AND eligibility = 'ready' AND send_status = 'pending'
+    JOIN campaigns c ON c.id = campaign_recipients.campaign_id
+    WHERE campaign_recipients.campaign_id = ${campaignId}
+      AND campaign_recipients.eligibility = 'ready'
+      AND campaign_recipients.send_status = 'pending'
       AND NOT EXISTS (
         SELECT 1 FROM sms_suppressions s
-        WHERE s.phone_e164 = campaign_recipients.phone_e164 AND s.suppressed
+        WHERE s.phone_e164 = campaign_recipients.phone_e164
+          AND s.suppressed
+          AND s.business_id = c.business_id
       )
   `);
   const rows = rowsOf(raw);
@@ -438,6 +469,26 @@ export async function processBatch(input: {
       status: "paused",
     };
   }
+  const env = getEnv();
+  const runtimeCheck = async () => {
+    const cfg = await getRuntimeTelecomConfig();
+    return cfg.allowLiveSmsCampaigns && (cfg.liveSendEnabled || isMockSendAllowed(env));
+  };
+  if (!(await runtimeCheck())) {
+    const db = await getDb();
+    await db.update(campaigns).set({ status: "paused", updatedAt: new Date() }).where(eq(campaigns.id, input.campaignId));
+    await writeCampaignAudit({ userId: input.actor.id, action: "campaign.pause", targetId: input.campaignId, outcome: "auto-paused: live campaigns disabled" });
+    return {
+      done: false,
+      reason: "Live SMS campaigns were turned off. Campaign paused.",
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+      needsReconciliation: 0,
+      counts: await recipientCounts(input.campaignId),
+      status: "paused",
+    };
+  }
   const swept = await sweepNewSuppressions(input.campaignId);
   const stale = await sweepStaleClaims(input.campaignId);
   if (stale > 0) logWarn("campaign.stale_claims", { campaignId: input.campaignId, stale });
@@ -457,6 +508,14 @@ export async function processBatch(input: {
     if (campaign.status !== "sending") {
       result.reason = `Campaign is ${campaign.status}.`;
       result.status = campaign.status;
+      break;
+    }
+    if (!(await runtimeCheck())) {
+      const db = await getDb();
+      await db.update(campaigns).set({ status: "paused", updatedAt: new Date() }).where(eq(campaigns.id, input.campaignId));
+      await writeCampaignAudit({ userId: input.actor.id, action: "campaign.pause", targetId: input.campaignId, outcome: "auto-paused: live campaigns disabled" });
+      result.reason = "Live SMS campaigns were turned off. Campaign paused.";
+      result.status = "paused";
       break;
     }
     const next = await claimNextRecipient(input.campaignId);
@@ -545,12 +604,15 @@ export async function resumeCampaign(input: {
 }) {
   const campaign = await getCampaignOrThrow(input.campaignId);
   if (campaign.status !== "paused") throw campaignError("BAD_TRANSITION", "Only a paused campaign can resume.");
-  if (isCampaignExpired(campaign)) throw campaignError("EXPIRED", "Campaign offer has expired.");
-  const env = getEnv();
-  const runtimeConfig = await getRuntimeTelecomConfig();
-  if (!runtimeConfig.allowLiveSmsCampaigns) throw campaignError("CAMPAIGN_FLAG", "Live SMS campaigns are turned off in Phone connection.", 403);
-  if (!runtimeConfig.liveSendEnabled && !isMockSendAllowed(env)) {
-    throw campaignError("LIVE_SEND", "SMS provider must be available.", 403);
+  const gates = await checkLiveGates(input.campaignId);
+  const blockers = gateBlockers(gates);
+  if (blockers.length > 0) {
+    throw campaignError(blockers[0].code, `Live send blocked: ${blockers[0].detail}`, 403);
+  }
+  await sweepNewSuppressions(input.campaignId);
+  const manifest = await computeManifestHash(input.campaignId);
+  if (manifest !== campaign.manifestHash) {
+    throw campaignError("MANIFEST_DRIFT", "Recipient set changed after approval. Review and approve again.");
   }
   const db = await getDb();
   const resumed = await db.update(campaigns).set({ status: "sending", updatedAt: new Date() })
@@ -622,9 +684,11 @@ export async function reconcileRecipient(input: { campaignId: string; recipientI
   const claimed = row.claimedAt ?? row.updatedAt;
   const since = new Date(claimed.getTime() - 5 * 60_000);
   const until = new Date(Math.min(Date.now(), claimed.getTime() + 60 * 60_000));
+  const campaign = await getCampaignOrThrow(input.campaignId);
+  const fromPhone = await requireSmsPhone(campaign.businessId);
   const found = await provider.findRecentMessages({
     to: row.phoneE164,
-    from: getEnv().TWILIO_PHONE_NUMBER,
+    from: fromPhone.phoneE164,
     since,
     until,
   });

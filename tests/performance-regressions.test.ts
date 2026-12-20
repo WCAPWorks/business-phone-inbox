@@ -62,7 +62,7 @@ describe("performance and interaction regressions", () => {
     const send = readFileSync(resolve(root, "lib/messages/send.ts"), "utf8");
     expect(send).toMatch(/message\??:/);
     const sw = readFileSync(resolve(root, "public/sw.js"), "utf8");
-    expect(sw).toContain('obp-shell-v4');
+    expect(sw).toContain('obp-shell-v5');
   });
 
   it("handles optimistic send failure, fresh retry idempotency key, and incoming deduplication", () => {

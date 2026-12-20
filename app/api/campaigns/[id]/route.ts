@@ -3,7 +3,7 @@ import { checkLiveGates, pendingSendCount } from "@/lib/campaigns/sender";
 import { z } from "zod";
 import { requirePermission } from "@/lib/business/permissions";
 import { deleteCampaign, getCampaignOrThrow, latestImport, recipientCounts, updateCampaignDraft } from "@/lib/campaigns/service";
-import { isLiveCampaignSendEnabled } from "@/lib/env";
+import { getRuntimeTelecomConfig } from "@/lib/twilio/runtime-config";
 import { noStoreJson } from "@/lib/security/origin";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +14,12 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const { id } = await context.params;
     try {
       const campaign = await getCampaignOrThrow(id, access.business.id);
-      const [counts, gates, latest, pending] = await Promise.all([
-        recipientCounts(id),
-        checkLiveGates(id),
-        latestImport(id),
-        pendingSendCount(id),
+      const [counts, gates, latest, pending, runtimeConfig] = await Promise.all([
+        recipientCounts(id, access.business.id),
+        checkLiveGates(id, access.business.id),
+        latestImport(id, access.business.id),
+        pendingSendCount(id, access.business.id),
+        getRuntimeTelecomConfig(),
       ]);
       return noStoreJson({
         campaign,
@@ -26,7 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         gates,
         latestImport: latest,
         pendingSendable: pending,
-        liveCampaignsEnabled: isLiveCampaignSendEnabled(),
+        liveCampaignsEnabled: runtimeConfig.allowLiveSmsCampaigns,
       });
     } catch (error) {
       const status = (error as { status?: number }).status ?? 500;

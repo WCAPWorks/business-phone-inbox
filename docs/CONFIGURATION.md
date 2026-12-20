@@ -10,7 +10,8 @@ Business Phone Inbox v1.2.0 supports two clean configuration modes:
 - If **any** core Twilio credential environment variable is set (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_VOICE_API_KEY_SID`, `TWILIO_VOICE_API_KEY_SECRET`, `TWILIO_VOICE_TWIML_APP_SID`), **environment mode takes exclusive precedence** and in-app credential editing is locked.
 - When no core Twilio env vars are set and `installation_telecom_config` has a saved row, **app-managed mode** is active.
 - Kill-switch variables (`TWILIO_LIVE_SEND_ENABLED`, `TWILIO_VOICE_ENABLED`, `ALLOW_NEW_OUTBOUND`, `ALLOW_LIVE_SMS_CAMPAIGNS`): if explicitly set to a non-empty value in the environment, that override wins; when unset/empty, the database flag (default `false`) applies.
-- Scheduled messages pin the `account_sid` active when scheduled and refuse to send (`ACCOUNT_CHANGED`) if the connected Twilio account later changes.
+- Scheduled messages pin the `account_sid` active when scheduled and refuse to send (`ACCOUNT_CHANGED`) if the connected Twilio account later changes. Pending scheduled messages are limited to a 90-day horizon, 50 per conversation, and 250 per workspace, and creator `send_messages` permission is rechecked at send time.
+- On multi-workspace installations, changing shared installation-level Twilio credentials, kill switches, or onboarding state requires an installation telecom administrator (the installation owner or an admin sharing `configure_telecom` governance on the owner's primary workspace; if the original owner is removed after transferring ownership, governance falls back to the earliest-created workspace).
 
 ## Environment variable classification
 

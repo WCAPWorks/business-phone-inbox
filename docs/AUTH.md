@@ -19,3 +19,4 @@ Honest limits: password-reset email flows are not configured (no mail server is 
 - **Invitations:** expiring (1–30 day), single-use, revocable links from Settings → Team; only hashes stored; link-only invites need no transactional email. Revoked/expired links fail closed.
 - **Roles:** owner/admin/manager/member permissions enforced server-side (`lib/business/permissions.ts`); the final owner is protected; ownership transfer is explicit.
 - **Sessions:** HttpOnly/Secure cookies, Origin + JSON checks on mutations, membership re-verified per request so revocation is immediate.
+- **Mobile sessions:** PKCE code exchange with constant-time check (`secretsEqual`), 90-day absolute session lifetime (`MAX_SESSION_MS`), automatic revocation on allowlist removal or password reset, email-keyed auto-claim blocked for unverified Better Auth accounts, and bounded rate limits on mobile authorize/exchange/refresh endpoints.

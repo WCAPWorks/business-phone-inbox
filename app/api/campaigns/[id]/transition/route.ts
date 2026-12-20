@@ -14,6 +14,7 @@ const schema = z.object({
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   return withBusinessJson(request, async (user, access) => {
+    requirePermission(access, "manage_campaigns");
     const { id } = await context.params;
     await getCampaignOrThrow(id, access.business.id);
     let json: unknown;
@@ -28,8 +29,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     // Every other transition is campaign management.
     if (parsed.data.action === "approve" || parsed.data.action === "invalidate") {
       requirePermission(access, "approve_campaigns");
-    } else {
-      requirePermission(access, "manage_campaigns");
     }
     try {
       const actor = { id: user.id, email: user.email };

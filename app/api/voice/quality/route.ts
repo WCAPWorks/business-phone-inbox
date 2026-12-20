@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withBusinessJson } from "@/lib/api/guard";
+import { requirePermission } from "@/lib/business/permissions";
 import { noStoreJson } from "@/lib/security/origin";
 import { getCallByClientId, getCallById, saveCallQualitySummary } from "@/lib/voice/queries";
 import type { CallQualitySummary } from "@/lib/voice/quality";
@@ -59,6 +60,7 @@ const MAX_SUMMARY_BYTES = 64 * 1024;
  */
 export async function POST(request: Request) {
   return withBusinessJson(request, async (_user, access) => {
+    requirePermission(access, "make_calls");
     let json: unknown;
     try {
       json = await request.json();
