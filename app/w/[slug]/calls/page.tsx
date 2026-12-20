@@ -57,7 +57,7 @@ export default async function CallsPage({ params }: { params: Promise<{ slug: st
             <p className="mt-1.5 max-w-[280px] text-[15px] leading-snug text-muted">Outbound operator calls will appear here.</p>
           </div>
         ) : (
-          <section className="overflow-hidden rounded-[18px] bg-surface">
+          <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
             {calls.map((call, index) => (
               <Link
                 key={call.id}

@@ -58,7 +58,7 @@ export function UsageView({ businessSlug }: { businessSlug: string }) {
         ) : (
           <>
             <h2 className="px-1 pb-1.5 pt-3 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Last {usage.periodDays} days</h2>
-            <section className="overflow-hidden rounded-[18px] bg-surface">
+            <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
               <Row label="Texts received" value={String(usage.messages.inbound)} />
               <Row label="Texts sent" value={String(usage.messages.outbound)} />
               <Row label="Message segments" value={String(usage.messages.segments)} />
@@ -72,7 +72,7 @@ export function UsageView({ businessSlug }: { businessSlug: string }) {
             <p className="mt-3 px-1 text-[13px] leading-snug text-muted">{usage.note}</p>
 
             <h2 className="px-1 pb-1.5 pt-6 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Export your data</h2>
-            <section className="overflow-hidden rounded-[18px] bg-surface">
+            <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
               {(["contacts", "messages", "calls"] as const).map((type, index) => (
                 <a
                   key={type}

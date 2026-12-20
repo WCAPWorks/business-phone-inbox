@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Link2, UserMinus, UserPlus, X } from "lucide-react";
 import { api, ApiError } from "@/lib/client/api";
 import { withBusiness } from "@/lib/business/paths";
+import { SelectField } from "@/components/ui/select-field";
 
 type Member = { id: string; userId: string; displayName?: string | null; email?: string | null; role: string; normalizedRole: string; status: string };
 type Invite = { id: string; email: string; role: string; claimedAt: string | null; expiresAt: string | null; revokedAt: string | null };
@@ -77,7 +78,7 @@ export function TeamManager({ businessSlug, role, currentUserId }: { businessSlu
   return (
     <>
       <h2 className="px-4 pb-1.5 pt-5 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Team</h2>
-      <section className="overflow-hidden rounded-[18px] bg-surface">
+      <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
         {loading ? (
           <p role="status" className="px-4 py-4 text-[15px] text-muted">Loading team…</p>
         ) : members.length === 0 ? (
@@ -98,18 +99,20 @@ export function TeamManager({ businessSlug, role, currentUserId }: { businessSlu
                 </div>
                 {canManage && member.userId !== currentUserId ? (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <select
+                    <SelectField
+                      variant="compact"
                       title={ROLE_HELP[member.normalizedRole]}
-                      aria-label={`Role for ${member.displayName || member.email || "team member"}`}
+                      ariaLabel={`Role for ${member.displayName || member.email || "team member"}`}
                       value={member.normalizedRole === "owner" ? "admin" : member.normalizedRole}
                       disabled={busy || member.normalizedRole === "owner"}
-                      onChange={(e) => void act({ action: "role", userId: member.userId, role: e.target.value })}
-                      className="obp-select h-[36px] rounded-[10px] bg-surface2 px-2 text-[14px] text-ink outline-none disabled:opacity-50"
-                    >
-                      <option value="admin">Admin</option>
-                      <option value="manager">Manager</option>
-                      <option value="member">Member</option>
-                    </select>
+                      onChange={(next) => void act({ action: "role", userId: member.userId, role: next })}
+                      options={[
+                        { value: "admin", label: "Admin" },
+                        { value: "manager", label: "Manager" },
+                        { value: "member", label: "Member" },
+                      ]}
+                      menuAlign="right"
+                    />
                     {role === "owner" ? (
                       <button
                         type="button"
@@ -157,7 +160,7 @@ export function TeamManager({ businessSlug, role, currentUserId }: { businessSlu
         <>
           <h3 className="px-4 pb-1.5 pt-5 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Invite</h3>
           <form
-            className="space-y-2 rounded-[18px] bg-surface p-4"
+            className="space-y-2 rounded-[18px] border border-hairline bg-surface p-4"
             onSubmit={(e) => {
               e.preventDefault();
               void act({
@@ -170,16 +173,29 @@ export function TeamManager({ businessSlug, role, currentUserId }: { businessSlu
           >
             <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Email (optional, link works for anyone)" aria-label="Email for invitation" className={inputClass} />
             <div className="flex gap-2">
-              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "member" | "manager" | "admin")} aria-label="Invitation role" className={`${inputClass} obp-select`}>
-                <option value="member">Member</option>
-                <option value="manager">Manager</option>
-                <option value="admin">Admin</option>
-              </select>
-              <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Invitation expiry" className={`${inputClass} obp-select`}>
-                <option value={1}>1 day</option>
-                <option value={7}>7 days</option>
-                <option value={30}>30 days</option>
-              </select>
+              <SelectField
+                ariaLabel="Invitation role"
+                value={inviteRole}
+                onChange={(next) => setInviteRole(next as "member" | "manager" | "admin")}
+                options={[
+                  { value: "member", label: "Member" },
+                  { value: "manager", label: "Manager" },
+                  { value: "admin", label: "Admin" },
+                ]}
+                className="flex-1"
+              />
+              <SelectField
+                ariaLabel="Invitation expiry"
+                value={String(days)}
+                onChange={(next) => setDays(Number(next))}
+                options={[
+                  { value: "1", label: "1 day" },
+                  { value: "7", label: "7 days" },
+                  { value: "30", label: "30 days" },
+                ]}
+                className="flex-1"
+                menuAlign="right"
+              />
             </div>
             <p className="text-[13px] leading-snug text-muted" role="note">
               <span className="font-semibold text-ink capitalize">{inviteRole}:</span> {ROLE_HELP[inviteRole]} The link expires in {days === 1 ? "1 day" : `${days} days`} and works once.
@@ -193,7 +209,7 @@ export function TeamManager({ businessSlug, role, currentUserId }: { businessSlu
           </form>
 
           {newLink ? (
-            <div className="mt-3 rounded-[18px] bg-surface p-4">
+            <div className="mt-3 rounded-[18px] border border-hairline bg-surface p-4">
               <p className="flex items-center gap-1.5 text-[14px] font-semibold text-ink"><Link2 className="h-4 w-4 text-brand" aria-hidden /> Invitation link (shown once)</p>
               <input readOnly value={newLink} aria-label="Invitation link" className={`${inputClass} mt-2 text-[13px]`} onFocus={(e) => e.target.select()} />
               <button
@@ -216,7 +232,7 @@ export function TeamManager({ businessSlug, role, currentUserId }: { businessSlu
           {pending.length > 0 ? (
             <>
               <h3 className="px-4 pb-1.5 pt-5 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Pending invitations</h3>
-              <section className="overflow-hidden rounded-[18px] bg-surface">
+              <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
                 {pending.map((invite, index) => (
                   <div key={invite.id} className={`flex items-center justify-between gap-3 px-4 py-3 ${index > 0 ? "border-t border-hairline" : ""}`}>
                     <div className="min-w-0">

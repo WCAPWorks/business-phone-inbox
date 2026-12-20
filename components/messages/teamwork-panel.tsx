@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, Lock, Pencil, Trash2, X } from "lucide-react";
 import { api, ApiError } from "@/lib/client/api";
 import { withBusiness } from "@/lib/business/paths";
+import { SelectField } from "@/components/ui/select-field";
 
 type Collab = {
   assignedToUserId: string | null;
@@ -249,21 +250,25 @@ export function TeamworkPanel({
       <h3 className="text-[15px] font-semibold text-ink">Teamwork</h3>
 
       <label className="mt-3 block text-[13px] font-medium text-muted" htmlFor="tw-assign">Assigned to</label>
-      <select
+      <SelectField
         id="tw-assign"
+        ariaLabel="Assigned to"
         disabled={busy || !collab}
         value={collab?.assignedToUserId ?? ""}
-        onChange={(e) => void patchCollab({ assignedToUserId: e.target.value || null })}
-        className={`${inputClass} obp-select mt-1`}
-      >
-        <option value="">Unassigned</option>
-        {members.map((member) => (
-          <option key={member.userId} value={member.userId}>
-            {member.displayName || member.email || "Team member"}
-            {member.normalizedRole && member.normalizedRole !== "member" ? ` · ${member.normalizedRole[0].toUpperCase()}${member.normalizedRole.slice(1)}` : ""}
-          </option>
-        ))}
-      </select>
+        onChange={(next) => void patchCollab({ assignedToUserId: next || null })}
+        options={[
+          { value: "", label: "Unassigned" },
+          ...members.map((member) => ({
+            value: member.userId,
+            label: `${member.displayName || member.email || "Team member"}${
+              member.normalizedRole && member.normalizedRole !== "member"
+                ? ` · ${member.normalizedRole[0].toUpperCase()}${member.normalizedRole.slice(1)}`
+                : ""
+            }`,
+          })),
+        ]}
+        className="mt-1"
+      />
 
       <p className="mt-3 text-[13px] font-medium text-muted" id="tw-status-label">Status</p>
       <div className="mt-1 flex gap-1.5" role="radiogroup" aria-labelledby="tw-status-label">

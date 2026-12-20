@@ -148,7 +148,7 @@ export function SecuritySettings() {
     <>
       <h2 className="px-4 pb-1.5 pt-5 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Security</h2>
 
-      <section className="overflow-hidden rounded-[18px] bg-surface">
+      <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
         <div className="px-4 py-3">
           <p className="flex items-center gap-2 text-[16px] font-medium text-ink"><Fingerprint className="h-5 w-5 text-brand" aria-hidden /> Passkeys</p>
           <p className="mt-0.5 text-[13px] leading-snug text-muted">Sign in with your face, fingerprint, or device PIN instead of a password.</p>
@@ -176,7 +176,7 @@ export function SecuritySettings() {
         </div>
       </section>
 
-      <section className="mt-3 rounded-[18px] bg-surface px-4 py-3">
+      <section className="mt-3 rounded-[18px] border border-hairline bg-surface px-4 py-3">
         <p className="flex items-center gap-2 text-[16px] font-medium text-ink"><ShieldCheck className="h-5 w-5 text-brand" aria-hidden /> Two-factor authentication</p>
         <p className="mt-0.5 text-[13px] leading-snug text-muted">
           {twoFactorEnabled

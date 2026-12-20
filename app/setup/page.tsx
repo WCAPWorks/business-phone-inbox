@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, KeyRound, Phone, ShieldCheck, Sparkles } from "lucide-react";
 import { api, ApiError } from "@/lib/client/api";
 import { AccentPicker } from "@/components/settings/accent-picker";
+import { SelectField } from "@/components/ui/select-field";
 import { DEFAULT_ACCENT_COLOR } from "@/lib/branding";
 
 const COMMON_TIME_ZONES = [
@@ -180,7 +181,7 @@ export default function SetupPage() {
                 value={workspaceName}
                 onChange={(e) => setWorkspaceName(e.target.value)}
                 placeholder="e.g. Maple Dental"
-                className="obp-select mt-1 min-h-[48px] w-full rounded-[14px] bg-surface2 px-[14px] text-[16px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="mt-1 min-h-[48px] w-full rounded-[14px] bg-surface2 px-[14px] text-[16px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
               <label className="mt-3 block text-[13px] font-medium text-muted" htmlFor="setup-slug">Web address</label>
               <input
@@ -191,16 +192,21 @@ export default function SetupPage() {
                   setSlug(e.target.value);
                 }}
                 placeholder="maple-dental"
-                className="obp-select mt-1 min-h-[48px] w-full rounded-[14px] bg-surface2 px-[14px] text-[16px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="mt-1 min-h-[48px] w-full rounded-[14px] bg-surface2 px-[14px] text-[16px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
               <p className="mt-1 text-[12px] leading-snug text-muted">Letters, numbers, and dashes. This becomes part of your web address, you can change it later.</p>
               <label className="mt-3 block text-[13px] font-medium text-muted" htmlFor="setup-tz">Time zone</label>
-              <select id="setup-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)} className="obp-select mt-1 min-h-[48px] w-full rounded-[14px] bg-surface2 px-[14px] text-[16px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                {COMMON_TIME_ZONES.map((tz) => (
-                  <option key={tz} value={tz}>{tz.replace(/_/g, " ")}</option>
-                ))}
-                {!COMMON_TIME_ZONES.includes(timeZone) ? <option value={timeZone}>{timeZone.replace(/_/g, " ")}</option> : null}
-              </select>
+              <SelectField
+                id="setup-tz"
+                ariaLabel="Time zone"
+                value={timeZone}
+                onChange={setTimeZone}
+                options={[
+                  ...COMMON_TIME_ZONES.map((tz) => ({ value: tz, label: tz.replace(/_/g, " ") })),
+                  ...(!COMMON_TIME_ZONES.includes(timeZone) ? [{ value: timeZone, label: timeZone.replace(/_/g, " ") }] : []),
+                ]}
+                className="mt-1"
+              />
               <p className="mt-1 text-[12px] leading-snug text-muted">Pre-filled from your device. Message times use this zone, you can change it any time in Settings.</p>
               <span className="mt-4 block text-[13px] font-medium text-muted" id="setup-accent-label">Accent colour</span>
               <div className="mt-2" aria-labelledby="setup-accent-label">

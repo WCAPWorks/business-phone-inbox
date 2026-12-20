@@ -35,7 +35,7 @@ export function WorkspaceRail({ businessSlug, businessName }: { businessSlug: st
   return (
     <nav
       aria-label="Workspace"
-      className="fixed inset-y-0 left-0 z-40 hidden w-[96px] flex-col items-center gap-1 border-r border-separator bg-surface/80 py-3 backdrop-blur-xl lg:flex"
+      className="fixed inset-y-0 left-0 z-40 hidden w-[96px] flex-col items-center gap-1 border-r border-hairline bg-surface/80 py-3 backdrop-blur-xl lg:flex"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icons/icon-192.png" alt="" width={38} height={38} className="mb-1 h-[38px] w-[38px] rounded-[10px]" />
@@ -52,7 +52,7 @@ export function WorkspaceRail({ businessSlug, businessName }: { businessSlug: st
             aria-label={label}
             aria-current={active ? "page" : undefined}
             title={label}
-            className={`ios-press flex h-[52px] w-[76px] flex-col items-center justify-center gap-0.5 rounded-[16px] transition-colors ${active ? "bg-brand-soft text-brand" : "text-muted hover:text-ink"}`}
+            className={`ios-press flex h-[52px] w-[76px] flex-col items-center justify-center gap-0.5 rounded-[14px] transition-colors duration-100 ${active ? "bg-brand-soft text-brand" : "text-muted hover:bg-[var(--row-hover)] hover:text-ink"}`}
           >
             <Icon className="h-[21px] w-[21px]" aria-hidden />
             <span className={`whitespace-nowrap text-[10px] leading-tight ${active ? "font-semibold" : "font-medium"}`}>{label}</span>

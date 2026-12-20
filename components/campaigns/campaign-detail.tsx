@@ -7,6 +7,7 @@ import { ChevronLeft } from "lucide-react";
 import { api } from "@/lib/client/api";
 import { withBusiness, workspacePath } from "@/lib/business/paths";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { SelectField } from "@/components/ui/select-field";
 import { summarizeCampaignCounts } from "@/lib/campaigns/counts";
 import { ToastPill, useToastMessage } from "@/components/ui/toast";
 
@@ -599,32 +600,50 @@ export function CampaignDetail({
           </section>
         )}
 
-        <section className="mt-3 rounded-[18px] bg-surface p-4">
+        <section className="mt-3 rounded-[18px] border border-hairline bg-surface p-4">
           <h2 className="text-[15px] font-semibold">Recipients</h2>
           <div className="mt-2 flex flex-wrap gap-2">
-            <select value={eligibility} onChange={(e) => changeFilter("eligibility", e.target.value)} className="obp-select h-10 rounded-xl bg-surface2 px-3 text-[14px]">
-              <option value="">All eligibility</option>
-              <option value="ready">Ready</option>
-              <option value="review">Review</option>
-              <option value="excluded">Excluded</option>
-            </select>
-            <select value={cohort} onChange={(e) => changeFilter("cohort", e.target.value)} className="obp-select h-10 rounded-xl bg-surface2 px-3 text-[14px]">
-              <option value="">2025 + 2026</option>
-              <option value="2026">2026</option>
-              <option value="2025">2025</option>
-            </select>
-            <select value={sendStatus} onChange={(e) => changeFilter("sendStatus", e.target.value)} className="obp-select h-10 rounded-xl bg-surface2 px-3 text-[14px]">
-              <option value="">All delivery</option>
-              <option value="pending">Pending</option>
-              <option value="sending">Sending</option>
-              <option value="sent">Sent</option>
-              <option value="delivered">Delivered</option>
-              <option value="undelivered">Undelivered</option>
-              <option value="failed">Failed</option>
-              <option value="skipped_suppressed">Skipped</option>
-              <option value="needs_reconciliation">Needs reconciliation</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
+            <SelectField
+              variant="compact"
+              ariaLabel="Eligibility filter"
+              value={eligibility}
+              onChange={(next) => changeFilter("eligibility", next)}
+              options={[
+                { value: "", label: "All eligibility" },
+                { value: "ready", label: "Ready" },
+                { value: "review", label: "Review" },
+                { value: "excluded", label: "Excluded" },
+              ]}
+            />
+            <SelectField
+              variant="compact"
+              ariaLabel="Year filter"
+              value={cohort}
+              onChange={(next) => changeFilter("cohort", next)}
+              options={[
+                { value: "", label: "2025 + 2026" },
+                { value: "2026", label: "2026" },
+                { value: "2025", label: "2025" },
+              ]}
+            />
+            <SelectField
+              variant="compact"
+              ariaLabel="Delivery filter"
+              value={sendStatus}
+              onChange={(next) => changeFilter("sendStatus", next)}
+              options={[
+                { value: "", label: "All delivery" },
+                { value: "pending", label: "Pending" },
+                { value: "sending", label: "Sending" },
+                { value: "sent", label: "Sent" },
+                { value: "delivered", label: "Delivered" },
+                { value: "undelivered", label: "Undelivered" },
+                { value: "failed", label: "Failed" },
+                { value: "skipped_suppressed", label: "Skipped" },
+                { value: "needs_reconciliation", label: "Needs reconciliation" },
+                { value: "cancelled", label: "Cancelled" },
+              ]}
+            />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}

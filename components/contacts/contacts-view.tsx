@@ -183,7 +183,7 @@ export function ContactsView({ businessSlug }: { businessSlug: string }) {
           >
             <Plus className="h-4 w-4" aria-hidden /> Add contact
           </button>
-          <label className="ios-press flex h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface text-[15px] font-semibold text-ink">
+          <label className="ios-press flex h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-hairline bg-surface text-[15px] font-semibold text-ink hover:bg-surface2">
             <Upload className="h-4 w-4" aria-hidden /> Import CSV
             <input type="file" accept=".csv,text/csv" className="sr-only" onChange={importCsv} disabled={busy} />
           </label>
@@ -193,7 +193,7 @@ export function ContactsView({ businessSlug }: { businessSlug: string }) {
         </p>
 
         {showAdd ? (
-          <form onSubmit={add} className="mt-4 space-y-2 rounded-[18px] bg-surface p-4">
+          <form onSubmit={add} className="mt-4 space-y-2 rounded-[18px] border border-hairline bg-surface p-4">
             <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone, e.g. +1 555 010 0000" inputMode="tel" aria-label="Phone" className={inputClass} />
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (optional)" aria-label="Name" className={inputClass} />
             <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company (optional)" aria-label="Company" className={inputClass} />
@@ -219,9 +219,9 @@ export function ContactsView({ businessSlug }: { businessSlug: string }) {
             </p>
           </div>
         ) : (
-          <ul className="mt-4 overflow-hidden rounded-[18px] bg-surface">
+          <ul className="mt-4 overflow-hidden rounded-[18px] border border-hairline bg-surface">
             {contacts.map((contact, index) => (
-              <li key={contact.id} className={`px-4 py-3 ${index > 0 ? "border-t border-hairline" : ""}`}>
+              <li key={contact.id} className={`px-4 py-3 transition-colors duration-100 hover:bg-[var(--row-hover)] ${index > 0 ? "border-t border-hairline" : ""}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[16px] font-medium text-ink">{contact.displayName || formatPhoneDisplay(contact.phoneE164)}</p>

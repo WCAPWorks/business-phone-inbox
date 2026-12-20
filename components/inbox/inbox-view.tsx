@@ -385,7 +385,7 @@ export function InboxView({
             allowNewOutbound={allowNewOutbound}
           />
         ) : (
-          <ul>
+          <ul className="space-y-0.5 px-2 py-1">
             {visible.map((item) => (
               <ConversationRow
                 key={item.id}
@@ -543,21 +543,21 @@ const ConversationRow = memo(function ConversationRow({
           {selected ? <Check className="h-4 w-4 text-white" strokeWidth={3} /> : null}
         </span>
       ) : null}
-      <Avatar seed={item.phone} name={item.displayName} size={50} label={`Avatar for ${title}`} />
-      <div className="min-w-0 flex-1 border-b border-hairline py-3">
+      <Avatar seed={item.phone} name={item.displayName} size={44} label={`Avatar for ${title}`} />
+      <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <p className={`truncate text-[17px] leading-snug ${unread ? "font-semibold" : "font-medium"}`}>{title}</p>
-          <time className={`shrink-0 text-[13px] ${unread ? "font-medium text-brand" : "text-faint"}`} suppressHydrationWarning>
+          <p className={`truncate text-[16px] leading-snug ${unread ? "font-semibold" : "font-medium"}`}>{title}</p>
+          <time className={`shrink-0 text-[12.5px] ${unread ? "font-medium text-brand" : "text-faint"}`} suppressHydrationWarning>
             {item.lastMessageAt ? formatInboxTime(new Date(item.lastMessageAt)) : ""}
           </time>
         </div>
         <div className="mt-0.5 flex items-center gap-2">
-          <p className={`min-w-0 flex-1 truncate text-[15px] leading-snug ${unread ? "font-medium text-ink" : "text-muted"}`}>
+          <p className={`min-w-0 flex-1 truncate text-[14.5px] leading-snug ${unread ? "font-medium text-ink" : "text-muted"}`}>
             {item.lastDirection === "outbound" ? "You: " : ""}
             {item.preview || " "}
           </p>
           <span
-            className={`h-2.5 w-2.5 shrink-0 rounded-full ${unread ? "bg-brand" : "bg-transparent"}`}
+            className={`h-2 w-2 shrink-0 rounded-full ${unread ? "bg-brand" : "bg-transparent"}`}
             aria-hidden={!unread}
             aria-label={unread ? "Unread" : undefined}
           />
@@ -566,8 +566,12 @@ const ConversationRow = memo(function ConversationRow({
     </>
   );
 
+  const rowClass = `flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2.5 text-left transition-colors duration-100 ${
+    active ? "bg-brand-soft" : "hover:bg-[var(--row-hover)] active:bg-[var(--row-pressed)]"
+  }`;
+
   return (
-    <li className={`${fresh ? "row-enter" : ""} ${active ? "bg-brand-soft" : ""}`}>
+    <li className={fresh ? "row-enter" : ""}>
       {selecting ? (
         <button
           type="button"
@@ -575,7 +579,7 @@ const ConversationRow = memo(function ConversationRow({
           aria-pressed={Boolean(selected)}
           aria-label={`Select conversation with ${title}`}
           data-testid={`conversation-${item.id}`}
-          className="row-press flex min-h-[82px] w-full items-center gap-3.5 px-4 py-3 text-left"
+          className={rowClass}
         >
           {content}
         </button>
@@ -583,7 +587,7 @@ const ConversationRow = memo(function ConversationRow({
         <Link
           href={workspacePath(businessSlug, `/c/${item.id}`)}
           data-testid={`conversation-${item.id}`}
-          className="row-press flex min-h-[82px] items-center gap-3.5 px-4 py-3"
+          className={rowClass}
         >
           {content}
         </Link>

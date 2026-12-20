@@ -151,7 +151,7 @@ export function TwilioConnectionCard({ businessSlug }: { businessSlug: string })
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-[18px] bg-surface p-4">
+      <div className="overflow-hidden rounded-[18px] border border-hairline bg-surface p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="flex min-w-0 flex-1 items-start gap-2 text-[14px] leading-snug text-muted">
             <PhoneCall className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />

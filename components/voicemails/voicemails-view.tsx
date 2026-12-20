@@ -110,9 +110,9 @@ export function VoicemailsView({ businessSlug, voiceMode }: { businessSlug: stri
           </div>
           )
         ) : (
-          <ul className="mt-2 overflow-hidden rounded-[18px] bg-surface">
+          <ul className="mt-2 overflow-hidden rounded-[18px] border border-hairline bg-surface">
             {items.map((item, index) => (
-              <li key={item.id} className={`flex items-center gap-3 px-4 py-3 ${index > 0 ? "border-t border-hairline" : ""}`}>
+              <li key={item.id} className={`flex items-center gap-3 px-4 py-3 transition-colors duration-100 hover:bg-[var(--row-hover)] ${index > 0 ? "border-t border-hairline" : ""}`}>
                 <button
                   type="button"
                   onClick={() => void play(item)}

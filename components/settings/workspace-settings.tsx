@@ -7,6 +7,7 @@ import { withBusiness } from "@/lib/business/paths";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { AccentPicker } from "@/components/settings/accent-picker";
 import { ErrorNotice } from "@/components/ui/error-notice";
+import { SelectField } from "@/components/ui/select-field";
 import { useWorkspaceTheme } from "@/components/workspace/workspace-theme-provider";
 
 type Settings = {
@@ -202,7 +203,7 @@ export function WorkspaceSettingsForm({ businessSlug }: { businessSlug: string }
   return (
     <>
       <h2 className="px-4 pb-1.5 pt-5 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Business &amp; calls</h2>
-      <form onSubmit={save} className="rounded-[18px] bg-surface p-4">
+      <form onSubmit={save} className="rounded-[18px] border border-hairline bg-surface p-4">
         <span className="block text-[13px] font-medium text-muted" id="ws-accent-label">Workspace colour</span>
         <div className="mt-2" aria-labelledby="ws-accent-label">
           <AccentPicker value={draft.accentColor} onChange={updateAccent} />
@@ -218,16 +219,18 @@ export function WorkspaceSettingsForm({ businessSlug }: { businessSlug: string }
         <input id="ws-tz" value={draft.timeZone} onChange={(e) => setDraft({ ...draft, timeZone: e.target.value })} placeholder="America/Toronto" className={`${inputClass} mt-1`} />
 
         <label className={labelClass} htmlFor="ws-voice-mode">Incoming calls</label>
-        <select
+        <SelectField
           id="ws-voice-mode"
+          ariaLabel="Incoming calls"
           value={draft.voiceMode}
-          onChange={(e) => setDraft({ ...draft, voiceMode: e.target.value })}
-          className={`${inputClass} obp-select mt-1`}
-        >
-          <option value="disabled">Off in this app</option>
-          <option value="external_receptionist">Outside phone system or receptionist answers</option>
-          <option value="in_app">Ring my team in the browser</option>
-        </select>
+          onChange={(next) => setDraft({ ...draft, voiceMode: next })}
+          options={[
+            { value: "disabled", label: "Off in this app" },
+            { value: "external_receptionist", label: "Outside phone system or receptionist answers" },
+            { value: "in_app", label: "Ring my team in the browser" },
+          ]}
+          className="mt-1"
+        />
         <p className="mt-1.5 text-[13px] leading-snug text-muted">{VOICE_MODE_HELP[draft.voiceMode]}</p>
 
         <label className={labelClass} htmlFor="ws-forward">Backup forwarding number (optional)</label>
@@ -256,16 +259,19 @@ export function WorkspaceSettingsForm({ businessSlug }: { businessSlug: string }
           </div>
           <div className="flex-1">
             <label className={labelClass} htmlFor="ws-after">After hours</label>
-            <select
+            <SelectField
               id="ws-after"
+              ariaLabel="After hours"
               value={draft.afterHoursBehavior}
-              onChange={(e) => setDraft({ ...draft, afterHoursBehavior: e.target.value })}
-              className={`${inputClass} obp-select mt-1`}
-            >
-              <option value="voicemail">Voicemail</option>
-              <option value="forwarding">Forwarding number</option>
-              <option value="external_receptionist">Outside receptionist</option>
-            </select>
+              onChange={(next) => setDraft({ ...draft, afterHoursBehavior: next })}
+              options={[
+                { value: "voicemail", label: "Voicemail" },
+                { value: "forwarding", label: "Forwarding number" },
+                { value: "external_receptionist", label: "Outside receptionist" },
+              ]}
+              className="mt-1"
+              menuAlign="right"
+            />
           </div>
         </div>
 
@@ -287,7 +293,7 @@ export function WorkspaceSettingsForm({ businessSlug }: { businessSlug: string }
       </form>
 
       <h3 className="px-4 pb-1.5 pt-5 text-[13px] font-medium tracking-[0.04em] text-muted uppercase">Business numbers</h3>
-      <section className="overflow-hidden rounded-[18px] bg-surface">
+      <section className="overflow-hidden rounded-[18px] border border-hairline bg-surface">
         {phones.length === 0 ? (
           <p className="px-4 py-4 text-[15px] leading-snug text-muted">No phone number yet. Add your Twilio number below, or pick one in Phone connection above.</p>
         ) : (

@@ -70,7 +70,8 @@
   --float-bg: color-mix(in srgb, var(--surface-solid) 92%, transparent);
   --float-shadow: 0 8px 24px rgb(17 18 20 / 0.09), 0 1px 2px rgb(17 18 20 / 0.05);
   --pill-shadow: 0 4px 14px rgb(17 18 20 / 0.12);
-  --row-pressed: rgb(17 18 20 / 0.045);
+  --row-hover: rgb(17 18 20 / 0.045);
+  --row-pressed: rgb(17 18 20 / 0.075);
   --chrome-pressed: rgb(17 18 20 / 0.08);
 
   /* Motion (short, calm, compositor-friendly) */
@@ -114,7 +115,8 @@
     --float-bg: color-mix(in srgb, #141619 92%, transparent);
     --float-shadow: 0 10px 28px rgb(0 0 0 / 0.5), 0 1px 0 rgb(255 255 255 / 0.06);
     --pill-shadow: 0 4px 16px rgb(0 0 0 / 0.55);
-    --row-pressed: rgb(255 255 255 / 0.07);
+    --row-hover: rgb(255 255 255 / 0.055);
+    --row-pressed: rgb(255 255 255 / 0.09);
     --chrome-pressed: rgb(255 255 255 / 0.1);
 
     --desktop-bg: #07080a;
@@ -142,6 +144,8 @@
   --danger: #d70015;
   --success: #1f9d55;
   --warning: #b45309;
+  --row-hover: rgb(17 18 20 / 0.045);
+  --row-pressed: rgb(17 18 20 / 0.075);
   --nav-bg: color-mix(in srgb, #f6f6f4 88%, transparent);
   --float-bg: color-mix(in srgb, #ffffff 92%, transparent);
   --desktop-bg: #ebebe8;
@@ -166,6 +170,8 @@
   --danger: #ff6961;
   --success: #30d158;
   --warning: #fbbf24;
+  --row-hover: rgb(255 255 255 / 0.055);
+  --row-pressed: rgb(255 255 255 / 0.09);
   --nav-bg: color-mix(in srgb, #0a0b0d 86%, transparent);
   --float-bg: color-mix(in srgb, #141619 92%, transparent);
   --desktop-bg: #07080a;
@@ -463,7 +469,7 @@ input:-webkit-autofill:focus {
 
 @media (hover: hover) {
   .row-press:hover {
-    background-color: color-mix(in srgb, var(--text-primary) 3%, transparent);
+    background-color: var(--row-hover);
   }
 }
 
@@ -640,9 +646,22 @@ input:-webkit-autofill:focus {
   }
 }
 
-/* Native selects: render exactly one clean native indicator across all
-   browsers (avoids double arrows in Chromium/Electron webviews). */
+/* Progressive customizable select fallback (primary UI uses SelectField). */
+.obp-select,
+.obp-select::picker(select) {
+  appearance: base-select;
+}
 .obp-select {
-  appearance: auto;
-  padding-right: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0.75rem;
+}
+.obp-select::picker(select) {
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  padding: 0.25rem;
+  box-shadow: var(--float-shadow);
 }

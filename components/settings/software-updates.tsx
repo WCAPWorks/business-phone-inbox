@@ -43,7 +43,7 @@ export function SoftwareUpdates() {
       <h2 className="px-4 pb-1.5 pt-5 text-[13px] font-medium uppercase tracking-[0.04em] text-muted">
         Software updates
       </h2>
-      <section className="rounded-[18px] bg-surface px-4 py-3">
+      <section className="rounded-[18px] border border-hairline bg-surface px-4 py-3">
         <p className="px-4 py-2 text-sm text-muted">Back up your data and test the update on a copy first. · <a className="underline underline-offset-2" href="/legal.html" target="_blank" rel="noopener">Legal &amp; About</a></p>
         <div className="flex min-h-[40px] items-center justify-between gap-4">
           <span className="shrink-0 text-[16px]">Installed version</span>

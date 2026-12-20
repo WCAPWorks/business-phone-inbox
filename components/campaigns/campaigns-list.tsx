@@ -97,7 +97,7 @@ export function CampaignsList({
               <li key={item.id}>
                 <Link
                   href={workspacePath(businessSlug, `/campaigns/${item.id}`)}
-                  className="row-press block rounded-[18px] bg-surface p-4"
+                  className="row-press block rounded-[18px] border border-hairline bg-surface p-4"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="min-w-0 truncate text-[17px] font-semibold">{item.name}</p>
